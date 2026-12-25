@@ -30,6 +30,22 @@ type RecordData = {
   updated: string
   asOf: string | null
   evidence: string
+  indexSummary?: string
+  official?: { source: string; url: string; checked: string }
+  details?: {
+    asOf: string | null
+    overview: string | null
+    operator: string | null
+    eligibility: string | null
+    terms?: string | null
+    uses: string | null
+    documents?: string | null
+    stages: { name: string; amount: number | null; description: string | null }[]
+    links: { label: string; url: string }[]
+    source: string
+    url: string
+    checked: string
+  }
 }
 export type Program = Omit<RecordData, 'region' | 'description' | 'sourceUrl'> & {
   region: string

@@ -15,6 +15,8 @@ export function Sources() {
   const rows = regions.filter((r) => r.name.toLowerCase().includes(search.trim().toLowerCase()))
   const current = programs.filter((p) => !['archived', 'stale', 'closed'].includes(p.status))
   const indexed = programs.filter((p) => p.secondary && p.status !== 'archived')
+  const supplemented = indexed.filter((p) => p.details).length
+  const officialDetails = programs.filter((p) => p.details && p.status !== 'archived').length
   return (
     <main className="container sources-page">
       <a href="#/catalog" className="program-back">
@@ -42,8 +44,14 @@ export function Sources() {
       <section>
         <h2>Состояние источников</h2>
         <p>
-          Прямые источники проверяются раз в 6 часов, региональный индекс — раз в сутки. Время
-          московское. Если сайт не ответил, остаётся последняя успешная выгрузка.
+          На {officialDetails.toLocaleString('ru-RU')} карточках есть расширенные сведения из
+          официальных источников. Из них {supplemented.toLocaleString('ru-RU')} сверены со справочными
+          записями регионального индекса.
+        </p>
+        <p>
+          Страницы организаторов проверяются раз в 6 часов, региональный индекс — раз в сутки.
+          Официальные карточки ГИСП обрабатываются пакетами. Если сайт не ответил, в журнале будет
+          показана причина.
         </p>
         <div className="source-list">
           {feeds.map((f) => (

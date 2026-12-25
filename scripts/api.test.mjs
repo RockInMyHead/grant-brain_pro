@@ -45,7 +45,10 @@ test('Каталог, профили, сессии, заявки, изоляци
     assert.equal(new URL(program.url).protocol, 'https:')
     assert.equal(new URL(program.sourceUrl ?? source.url).protocol, 'https:')
     if (source.secondary) {
-      assert.notEqual(program.status, 'open')
+      if (program.status === 'open') {
+        assert(program.official && sources.get(program.official.source)?.secondary === 0)
+        assert(program.deadline)
+      }
       assert(program.sourceUrl && program.sourceUrl !== program.url)
     }
   }

@@ -51,30 +51,121 @@ function ProgramCover({ program }: { program: Program }) {
 }
 
 function ProgramSource({ program }: { program: Program }) {
-  const { description, evidence, sourceName, secondary, asOf, checked } = program
+  const { description, evidence, sourceName, secondary, asOf, checked, details, indexSummary } = program
+  const rubles = new Intl.NumberFormat('ru-RU', {
+    style: 'currency',
+    currency: 'RUB',
+    maximumFractionDigits: 0,
+  })
   const showQuote =
     evidence &&
     !program.title.startsWith(evidence) &&
     !description?.includes(evidence) &&
-    !program.period?.includes(evidence)
+    !program.period?.includes(evidence) &&
+    !indexSummary?.includes(evidence)
   return (
     <section className="program-panel program-conditions" data-program={program.id}>
       <h2>О программе</h2>
-      {description && description !== program.title && <p>{description}</p>}
+      {details?.overview && <p>{details.overview}</p>}
+      {details?.operator ? (
+        <p>Оператор — {details.operator}</p>
+      ) : (
+        description && description !== program.title && <p>{description}</p>
+      )}
+      {!!details?.stages.length && (
+        <div className="program-facts">
+          <h3>Финансирование по этапам</h3>
+          {details.asOf && (
+            <p>
+              Лимиты из публикации от <DateLabel value={details.asOf} />. Условия следующего набора
+              уточняйте у фонда.
+            </p>
+          )}
+          <dl>
+            {details.stages.map((stage) => (
+              <div key={stage.name}>
+                <dt>{stage.name}</dt>
+                {stage.amount !== null && <dd>До {rubles.format(stage.amount)}</dd>}
+                {stage.description && <dd>{stage.description}</dd>}
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+      {details?.eligibility && (
+        <div className="program-facts">
+          <h3>Кто может подать заявку</h3>
+          <p>{details.eligibility}</p>
+        </div>
+      )}
+      {details?.terms && (
+        <div className="program-facts">
+          <h3>Условия финансирования</h3>
+          <p>{details.terms}</p>
+        </div>
+      )}
+      {details?.uses && (
+        <div className="program-facts">
+          <h3>На что можно получить поддержку</h3>
+          <p>{details.uses}</p>
+        </div>
+      )}
+      {details?.documents && (
+        <div className="program-facts">
+          <h3>Какие документы нужны</h3>
+          <p>{details.documents}</p>
+        </div>
+      )}
+      {details && (
+        <div className="program-facts">
+          <h3>Подача и условия</h3>
+          <ul className="program-document-links">
+            <li>
+              <a className="program-link" href={details.url} target="_blank" rel="noopener noreferrer">
+                {details.source === 'gisp-official'
+                  ? 'Открыть официальную карточку ГИСП'
+                  : 'Открыть страницу организатора'}{' '}
+                <Icon name="arrow_forward" size={18} />
+              </a>
+            </li>
+            {details.links
+              .filter(({ url }) => url !== details.url)
+              .map(({ label, url }) => (
+                <li key={url}>
+                  <a className="program-link" href={url} target="_blank" rel="noopener noreferrer">
+                    {label} <Icon name="arrow_forward" size={18} />
+                  </a>
+                </li>
+              ))}
+          </ul>
+          <p>
+            Официальная страница проверена <DateLabel value={details.checked} time />.
+          </p>
+        </div>
+      )}
+      {indexSummary && (!details || !details.stages.length) && (
+        <div className="program-facts">
+          <h3>Что указано в индексе</h3>
+          <p>{indexSummary}</p>
+        </div>
+      )}
       {showQuote && (
         <blockquote cite={secondary ? program.sourceUrl : program.url}>{evidence}</blockquote>
       )}
-      {secondary ? (
+      {secondary && !details ? (
         <p>
           Сведения взяты из вторичного источника. Grantbrain не проверял условия в первоисточнике.
           Уточните там сроки, требования к участникам и порядок подачи.
         </p>
       ) : (
-        <p>Сверьте условия участия и список документов на странице программы.</p>
+        !details && <p>Сверьте условия участия и список документов на странице программы.</p>
       )}
-      <a className="program-link" href={program.url} target="_blank" rel="noopener noreferrer">
-        Открыть первоисточник <Icon name="arrow_forward" size={20} />
-      </a>
+      {(!details || details.url !== program.url) && (
+        <a className="program-link" href={program.url} target="_blank" rel="noopener noreferrer">
+          {program.secondary ? 'Карточка в ГИСП' : 'Открыть первоисточник'}{' '}
+          <Icon name="arrow_forward" size={20} />
+        </a>
+      )}
       <div className="program-source">
         <div className="program-source-icon">
           <Icon name="description" size={23} />
@@ -150,13 +241,29 @@ export function ProgramDetail({ program }: { program: Program }) {
                 </dd>
               </div>
             )}
+            {program.official && (
+              <div>
+                <dt>Сверка карточки</dt>
+                <dd>
+                  <a href={program.official.url} target="_blank" rel="noopener noreferrer">
+                    Официальный источник ↗
+                  </a>
+                </dd>
+              </div>
+            )}
             <div>
               <dt>Источник</dt>
               <dd>{program.sourceName}</dd>
             </div>
             <div>
               <dt>Проверка</dt>
-              <dd>{program.secondary ? 'По индексу' : 'По первоисточнику'}</dd>
+              <dd>
+                {program.details
+                  ? 'Есть сведения от организатора'
+                  : program.secondary
+                    ? 'По индексу'
+                    : 'По первоисточнику'}
+              </dd>
             </div>
           </dl>
           {application || canStart(program) ? (

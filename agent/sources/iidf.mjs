@@ -39,6 +39,15 @@ export default {
     const exact = from?.date && to?.date
     const period = [startEvent, endEvent].map((e) => e.label + ' — ' + e.value).join('. ')
     const labels = requirements.map((rule) => rule.label)
+    const links = new Map()
+    for (const anchor of $('main a[href],section a[href]').toArray()) {
+      const href = $(anchor).attr('href')
+      const label = clean($(anchor).text())
+      if (!/^https:\/\/(?:edu|sprint)\.iidf\.ru\//i.test(href)) continue
+      if (!/подать заявку|приоритетн[а-я]+ направлени|брошюра об акселераторе/i.test(label)) continue
+      const target = href.replace(/\/$/, '')
+      links.set(target, { label, url: href })
+    }
     return {
       items: [
         {
@@ -59,6 +68,16 @@ export default {
           status: windowStatus({ from, to }),
           period: exact ? null : period,
           max: null,
+          details: {
+            operator: 'Фонд развития интернет-инициатив',
+            overview: intro,
+            eligibility:
+              requirements
+                .map(({ label, value }) => [label, value].filter(Boolean).join(' — '))
+                .join('. ') + '.',
+            uses: clean($('.main-section-how p').first().text()) || null,
+            links: [...links.values()],
+          },
         },
       ],
     }

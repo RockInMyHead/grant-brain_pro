@@ -2,6 +2,11 @@ import { load } from 'cheerio/slim'
 import { clean, dateParts } from '../accelerator-utils.mjs'
 
 const url = 'https://xn--90aifddrld7a.xn--p1ai/support/'
+const applicationHosts = new Set([
+  'fasie.ru',
+  'mcx.gov.ru',
+  new URL('https://мамапредприниматель.рф/').hostname,
+])
 
 function maximum(text) {
   // Only amounts labelled as grants, funding or an isolated upper limit.
@@ -14,6 +19,68 @@ function maximum(text) {
   const amount = Number(limit[1].replaceAll(' ', '').replace(',', '.'))
   const rubles = amount * ({ млн: 1e6, тыс: 1e3 }[limit[2]?.toLowerCase()] ?? 1)
   return Number.isSafeInteger(rubles) && rubles > 0 ? rubles : null
+}
+
+function guideSection($, body, heading) {
+  let include = false
+  const fragments = []
+  for (const node of body.contents().toArray()) {
+    if (/^h[2-6]$/.test(node.name || '')) {
+      include = heading.test(clean($(node).text()))
+      continue
+    }
+    if (!include) continue
+    const text = ['ul', 'ol'].includes(node.name)
+      ? $(node)
+          .find('li')
+          .toArray()
+          .map((item) => clean($(item).text()))
+          .filter(Boolean)
+          .join(' · ')
+      : clean($(node).text())
+    if (text) fragments.push(text)
+  }
+  return fragments.join(' ') || null
+}
+
+function guideDocuments($, body) {
+  const section = guideSection($, body, /^основные документы/iu)
+  if (section) return section
+  const application = guideSection($, body, /^как подать заявку/iu)
+  if (!application) return null
+  const start = application.search(
+    /подготов(?:ьте|ка) документы|подготовка документов|в заявку необходимо включить/iu,
+  )
+  if (start < 0) return null
+  return (
+    application
+      .slice(start)
+      .split(/(?:шаг\s*)?2[:.]\s*(?:подайте|подача заявки)/iu)[0]
+      .trim() || null
+  )
+}
+
+function guideLinks($, body, href) {
+  return body
+    .find('a[href]')
+    .toArray()
+    .flatMap((anchor) => {
+      const label = clean($(anchor).text())
+      let target
+      try {
+        target = new URL($(anchor).attr('href'), href)
+      } catch {
+        return []
+      }
+      return label &&
+        target.protocol === 'https:' &&
+        applicationHosts.has(target.hostname) &&
+        !target.username &&
+        !target.password &&
+        !target.port
+        ? [{ label, url: target.href }]
+        : []
+    })
 }
 
 function parseDetail(html, href, type) {
@@ -63,6 +130,21 @@ function parseDetail(html, href, type) {
     start: null,
     deadline: null,
     period,
+    details: {
+      overview: description,
+      eligibility: guideSection(
+        $,
+        body,
+        /^(?:кто может (?:участв|получ|воспольз)|кому предназначен|требования к заявителям|важные условия для участия)/iu,
+      ),
+      uses: guideSection(
+        $,
+        body,
+        /^(?:на что можно|направления поддержки|приоритетные направления|ключевые возможности)/iu,
+      ),
+      documents: guideDocuments($, body),
+      links: guideLinks($, body, href),
+    },
   }
 }
 

@@ -1,10 +1,51 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { robots } from './compiled.mjs'
+import { parseEnv } from 'node:util'
+import { ProxyAgent, Socks5ProxyAgent, robots } from './compiled.mjs'
 
 export const sha = (value) => createHash('sha256').update(value).digest('hex')
 const bot = 'GrantbrainBot'
+function gispProxy() {
+  const local = readFileSync(new URL('../data/gisp-proxy.env', import.meta.url), {
+    encoding: 'utf8',
+    flag: 'r',
+  })
+  return parseEnv(local).GRANTBRAIN_GISP_PROXY_URL
+}
+
+function dispatcherFor(source) {
+  if (source.id !== 'gisp-official') return
+  let configured = process.env.GRANTBRAIN_GISP_PROXY_URL
+  if (!configured) {
+    try {
+      configured = gispProxy()
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw Error('Не удалось прочитать настройки прокси ГИСП')
+    }
+  }
+  if (!configured) return
+  try {
+    const proxy = new URL(configured)
+    const username = decodeURIComponent(proxy.username)
+    const password = decodeURIComponent(proxy.password)
+    proxy.username = ''
+    proxy.password = ''
+    if (proxy.protocol === 'socks5:') return new Socks5ProxyAgent(proxy, { username, password })
+    if (['http:', 'https:'].includes(proxy.protocol)) {
+      const token = username
+        ? 'Basic ' + Buffer.from(username + ':' + password).toString('base64')
+        : undefined
+      return new ProxyAgent({ uri: proxy.href, token })
+    }
+  } catch {
+    throw Error('Некорректные параметры прокси ГИСП')
+  }
+  throw Error('Прокси ГИСП должен использовать SOCKS5, HTTP или HTTPS')
+}
+
 export function transport(source, requests) {
+  const dispatcher = dispatcherFor(source)
   const hosts = [new URL(source.url).hostname, ...(source.hosts ?? [])].map((h) =>
     h.replace(/^www\./, ''),
   )
@@ -45,7 +86,7 @@ export function transport(source, requests) {
     const next = Math.max(Date.now(), prev + wait)
     pending.set(url.hostname, next)
     await delay(next - Date.now())
-    const log = { url: url.href, at: new Date().toISOString() }
+    const log = { url: url.href, at: new Date().toISOString(), ...(dispatcher && { via: 'proxy' }) }
     requests.push(log)
     try {
       const response = await fetch(url, {
@@ -55,6 +96,7 @@ export function transport(source, requests) {
         },
         redirect: 'manual',
         signal: AbortSignal.timeout(20000),
+        dispatcher,
       })
       log.status = response.status
       if (response.status >= 300 && response.status < 400 && response.headers.has('location')) {
@@ -77,7 +119,9 @@ export function transport(source, requests) {
       }
       if (!response.ok) {
         await response.body?.cancel()
-        throw Error('HTTP ' + response.status + ' · ' + url.host)
+        throw Error(
+          'HTTP ' + response.status + ' · ' + url.host + (dispatcher ? ' · через прокси' : ''),
+        )
       }
       const chunks = []
       let total = 0
@@ -104,5 +148,7 @@ export function transport(source, requests) {
       throw Error(log.error)
     }
   }
-  return (href) => fetchPage(new URL(href))
+  const get = (href) => fetchPage(new URL(href))
+  get.close = () => dispatcher?.close()
+  return get
 }

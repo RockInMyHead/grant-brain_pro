@@ -243,7 +243,10 @@ export function Catalog({ query }: { query: URLSearchParams }) {
     programs.filter(
       (p) =>
         (!onlySaved || saved.includes(p.id)) &&
-        (!source || p.source === source) &&
+        (!source ||
+          p.source === source ||
+          p.details?.source === source ||
+          p.official?.source === source) &&
         (!selectedKinds.length || selectedKinds.includes(String(typeNames.indexOf(p.type)))) &&
         (selectedStates.length
           ? selectedStates.includes(String(statuses.indexOf(p.status)))

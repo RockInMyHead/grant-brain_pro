@@ -27,16 +27,28 @@ export default {
     const schedule = deadline(stage)
     const to = deadline(evidence)
     const consistent = to?.date && to.date === schedule?.date
-    const accepting = apply
+    const registration = apply
       .find('a[href]')
       .toArray()
-      .some(
+      .find(
         (link) =>
           /подать заявку/i.test(clean($(link).text())) &&
-          !!$(link)
-            .attr('href')
-            .match(/^(?:\/[^/]|https:\/\/)/),
+          /^(?:\/[^/]|https:\/\/fest\.hse\.ru\/)/.test($(link).attr('href')),
       )
+    const links = []
+    if (registration) {
+      links.push({
+        label: 'Форма заявки НИУ ВШЭ',
+        url: new URL($(registration).attr('href'), url).href,
+      })
+    }
+    const tracks = apply.find('a[href="/tracks"]').first()
+    if (tracks.length)
+      links.push({ label: 'Тематические направления', url: new URL('/tracks', url).href })
+    const uses = $('#vb-a7b p')
+      .map((_, paragraph) => clean($(paragraph).text()))
+      .get()
+      .find((paragraph) => /^задача программы/i.test(paragraph))
     return {
       items: [
         {
@@ -48,9 +60,10 @@ export default {
           region: /из любого региона России/i.test(who) ? 'Вся Россия' : null,
           deadline: consistent ? to.date : null,
           start: null,
-          status: consistent ? windowStatus({ to, accepting }) : 'unknown',
+          status: consistent ? windowStatus({ to, accepting: !!registration }) : 'unknown',
           period: consistent ? null : evidence,
           max: null,
+          details: { operator: 'НИУ ВШЭ', overview: intro, eligibility: who, uses, links },
         },
       ],
     }

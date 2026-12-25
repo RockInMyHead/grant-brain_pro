@@ -34,6 +34,12 @@ export function openRegistry(filename = registryPath) {
       misses INTEGER NOT NULL DEFAULT 0,archived INTEGER NOT NULL DEFAULT 0
     ) STRICT;
     CREATE INDEX IF NOT EXISTS measures_feed ON measures(source,archived);
+    CREATE INDEX IF NOT EXISTS measures_details_target ON measures(json_extract(data,'$.detailsFor'))
+      WHERE json_extract(data,'$.detailsFor') IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS detail_checks(
+      source TEXT NOT NULL REFERENCES feeds(id), url TEXT NOT NULL,
+      checked TEXT NOT NULL, error TEXT, PRIMARY KEY(source,url)
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS versions(
       id INTEGER PRIMARY KEY,measure TEXT NOT NULL REFERENCES measures(id),
       run_id INTEGER NOT NULL REFERENCES runs(id),event TEXT NOT NULL,at TEXT NOT NULL,
@@ -68,23 +74,111 @@ export function stateOf(row, p, now = Date.now()) {
   if (p.status === 'open' && p.deadline && p.deadline >= d) return 'open'
   return 'unknown'
 }
+function rowData(row, now) {
+  const data = JSON.parse(row.data)
+  return {
+    ...data,
+    id: row.id,
+    source: row.source,
+    checked: row.seen,
+    asOf: row.as_of,
+    updated: row.updated,
+    status: stateOf(row, data, now),
+  }
+}
+
+function addOfficialDetails(item, candidates, now) {
+  const available = candidates.filter(
+    (row) => !row.secondary && !row.archived && !row.misses && Date.parse(row.seen) >= now - 3 * day,
+  )
+  if (!available.length) {
+    if (item.details)
+      item.details = { ...item.details, url: item.url, source: item.source, checked: item.checked }
+    return item
+  }
+  // Recent official material from the registry outranks secondary summaries.
+  // Prefer an organiser's detailed explanation when the registry has only links.
+  const sources = available.map((row) => rowData(row, now))
+  const official =
+    sources.find((p) => p.authoritative && p.source !== 'gisp-official') ??
+    sources.find((p) => p.authoritative)
+  const best = sources.find((p) => p.details?.overview && !p.authoritative) ?? official ?? sources[0]
+  item.details = {
+    ...official?.details,
+    ...best.details,
+    url: best.url,
+    source: best.source,
+    checked: best.checked,
+  }
+  if (official && official !== best) {
+    item.details.links = [
+      ...new Map(
+        [...best.details.links, ...official.details.links].map((link) => [link.url, link]),
+      ).values(),
+    ]
+    if (!item.details.stages.length) item.details.stages = official.details.stages
+    for (const key of ['eligibility', 'terms', 'uses', 'operator', 'documents']) {
+      item.details[key] ||= official.details[key]
+    }
+  }
+  if (official) {
+    if (official.details.stages.some((stage) => stage.amount)) item.max = null
+    for (const key of ['max', 'start', 'deadline', 'deadlineAt', 'period']) {
+      if (official[key] != null) item[key] = official[key]
+    }
+    if (
+      ['open', 'upcoming', 'closed'].includes(official.status) &&
+      !['archived', 'stale'].includes(item.status)
+    ) {
+      item.status = official.status
+    }
+    item.official = { source: official.source, url: official.url, checked: official.checked }
+  }
+  return item
+}
+
+export function catalogProgram(db, row, now = Date.now()) {
+  const item = rowData(row, now)
+  if (item.detailsFor) return null
+  const supplements = db
+    .prepare(
+      `SELECT m.*,f.secondary FROM registry.measures m
+    JOIN registry.feeds f ON f.id=m.source WHERE json_extract(m.data,'$.detailsFor')=?
+    ORDER BY m.seen DESC`,
+    )
+    .all(item.url)
+  return addOfficialDetails(item, supplements, now)
+}
+
+export function catalogItems(rows, now = Date.now()) {
+  const details = new Map()
+  const items = []
+  for (const row of rows) {
+    const p = JSON.parse(row.data)
+    if (p.detailsFor) {
+      const group = details.get(p.detailsFor) ?? []
+      group.push(row)
+      details.set(p.detailsFor, group)
+    } else {
+      items.push(rowData(row, now))
+    }
+  }
+  for (const item of items) {
+    addOfficialDetails(
+      item,
+      (details.get(item.url) || []).sort((a, b) => b.seen.localeCompare(a.seen)),
+      now,
+    )
+  }
+  return items
+}
+
 export function snapshot(db) {
   const now = Date.now()
   const rows = db
     .prepare(`SELECT m.*,f.secondary FROM registry.measures m JOIN registry.feeds f ON f.id=m.source`)
     .all()
-  const items = rows.map((r) => {
-    const p = JSON.parse(r.data)
-    return {
-      ...p,
-      id: r.id,
-      source: r.source,
-      checked: r.seen,
-      asOf: r.as_of,
-      updated: r.updated,
-      status: stateOf(r, p, now),
-    }
-  })
+  const items = catalogItems(rows, now)
   const feeds = db
     .prepare(
       `SELECT id,name,url,secondary,checked,successful,next_due AS nextDue,result,message,as_of AS asOf,total FROM registry.feeds ORDER BY secondary,name`,

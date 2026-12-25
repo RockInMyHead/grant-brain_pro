@@ -1,4 +1,4 @@
-import { openRegistry, registryPath, stateOf } from './registry.mjs'
+import { openRegistry, registryPath, catalogProgram } from './registry.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -89,8 +89,9 @@ export function change(db, id, route, body) {
       if (ref) return ref
     }
     check(row, 'Программа не найдена.', 404)
-    const p = JSON.parse(row.data)
-    const status = stateOf(row, p)
+    const p = catalogProgram(db, row)
+    check(p, 'Программа не найдена.', 404)
+    const status = p.status
     if (route === '/applications' && ['archived', 'stale', 'closed'].includes(status)) {
       check(
         body.status === 'draft' &&

@@ -132,6 +132,7 @@ function normalize(row, region, sourceUrl) {
           ? 'Субсидия'
           : measureType(title, row.kind),
     description: operator ? `Оператор — ${operator}` : null,
+    indexSummary: facts || null,
     evidence: ceiling?.evidence ?? title.slice(0, 125),
     region,
     deadline: null,

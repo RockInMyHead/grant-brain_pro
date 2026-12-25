@@ -51,6 +51,9 @@ function parseArticle(html, link) {
   if (!evidence || !eligibility) throw new Error('ПФКИ: не удалось разобрать приём заявок ' + link)
   const { to, deadlineAt } = closing(evidence)
   const description = eligibility.replace(/^Подать заявку на обучение могут /i, 'Для кого — ')
+  const form = $('article a[href^="https://forms.yandex.ru/u/"]').first().attr('href')
+  const programme = paragraphs.filter((p) => /^[—–-]\s/.test(p))
+  const limits = paragraphs.find((p) => /подать заявку.*может только один представитель/i.test(p))
   return {
     title,
     url: link,
@@ -68,6 +71,13 @@ function parseArticle(html, link) {
     }),
     period: to ? null : evidence,
     max: null,
+    details: {
+      operator: 'Президентский фонд культурных инициатив',
+      overview: sentences.find((sentence) => /поможет.*доработать проект/i.test(sentence)),
+      eligibility: [eligibility, limits].filter(Boolean).join(' '),
+      uses: programme.join(' ') || null,
+      links: form ? [{ label: 'Форма заявки ПФКИ', url: form }] : [],
+    },
   }
 }
 

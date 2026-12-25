@@ -43,7 +43,14 @@ test('Реестр — документальные основания и точ
           row.archived ? 'archived' : 'stale',
         )
     }
-    for (const feed of sources) assert(observed.has(feed.id), feed.id)
+    for (const feed of sources) {
+      if (!observed.has(feed.id) && feed.incremental) {
+        const check = db.prepare('SELECT result,message FROM feeds WHERE id=?').get(feed.id)
+        assert(check?.result === 'error' && check.message, feed.id)
+      } else {
+        assert(observed.has(feed.id), feed.id)
+      }
+    }
     const coverage = db.prepare('SELECT * FROM coverage').all()
     assert(coverage.length >= 89)
     assert.equal(coverage.filter((r) => r.error).length, 0)

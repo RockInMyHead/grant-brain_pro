@@ -1,4 +1,4 @@
-import { openRegistry, stateOf } from '../server/registry.mjs'
+import { openRegistry, catalogItems } from '../server/registry.mjs'
 import { writeFileSync, renameSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -36,6 +36,7 @@ export function report(db, out) {
     byType = {},
     problems = [],
     index = new Map()
+  const published = new Map(catalogItems(rows, now).map((item) => [item.id, item]))
   const all = [
     [
       'ID',
@@ -58,21 +59,32 @@ export function report(db, out) {
       'Фрагмент',
       'ID прохода',
       'SHA-256 записи',
+      'Условия участия',
+      'Условия финансирования',
+      'На что выдаётся поддержка',
+      'Лимиты по этапам',
+      'Перечень документов',
+      'Документы и формы',
+      'Сведения организатора',
+      'Сверка суммы и сроков',
+      'Сведения из индекса',
     ],
   ]
   for (const r of rows) {
-    const p = JSON.parse(r.data),
-      status = stateOf(r, p, now)
-    count[status] = (count[status] || 0) + 1
-    byType[p.type] = (byType[p.type] || 0) + 1
+    const p = published.get(r.id)
+    const original = JSON.parse(r.data)
     if (
-      !p.evidence ||
-      !p.url ||
+      !original.evidence ||
+      !original.url ||
       !r.seen ||
       !r.hash ||
       createHash('sha256').update(r.data).digest('hex') !== r.hash
     )
       problems.push(r.id)
+    if (!p) continue
+    const status = p.status
+    count[status] = (count[status] || 0) + 1
+    byType[p.type] = (byType[p.type] || 0) + 1
     const key = p.title.toLowerCase().replace(/[^а-яёa-z0-9]/giu, '') + '|' + p.regions.join('|')
     const prev = index.get(key) || []
     index.set(key, [...prev, r.id])
@@ -97,18 +109,33 @@ export function report(db, out) {
       p.evidence,
       r.run_id,
       r.hash,
+      p.details?.eligibility,
+      p.details?.terms,
+      p.details?.uses,
+      p.details?.stages
+        .filter((stage) => stage.amount)
+        .map((stage) => stage.name + ' — ' + stage.amount + ' ₽')
+        .join(' | '),
+      p.details?.documents,
+      p.details?.links.map((link) => link.label + ' — ' + link.url).join(' | '),
+      p.details?.url,
+      p.official?.url,
+      p.indexSummary,
     ])
   }
   const summary = {
     timestamp: new Date(now).toISOString(),
-    total: rows.length,
+    total: published.size,
     status: count,
     byType,
     regions: regions.length,
     successfulRegions: regions.filter((r) => !r.error).length,
     distinctRegions: new Set(regions.map((r) => r.name)).size,
-    knownLimits: rows.filter((r) => JSON.parse(r.data).max !== null).length,
-    secondary: rows.filter((r) => r.secondary).length,
+    knownLimits: [...published.values()].filter(
+      (item) => item.max !== null || item.details?.stages.some((stage) => stage.amount),
+    ).length,
+    officialDetails: [...published.values()].filter((item) => item.details).length,
+    secondary: rows.filter((r) => r.secondary && published.has(r.id)).length,
     feeds: feeds.map((f) => ({
       id: f.id,
       name: f.name,

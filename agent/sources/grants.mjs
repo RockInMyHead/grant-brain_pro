@@ -2,6 +2,7 @@ import { load } from 'cheerio/slim'
 import { clean, dateParts, windowStatus } from '../accelerator-utils.mjs'
 
 const url = 'https://fasie.ru/programs/prioritet/'
+const operator = 'Фонд содействия инновациям'
 
 function grantLimit(terms) {
   // Only the grant itself, never turnover ceilings or co-funding requirements.
@@ -42,9 +43,43 @@ function intake(text) {
   return { status, start: from?.date ?? null, deadline, deadlineAt, period }
 }
 
+function labeledTerm(terms, label) {
+  const parts = terms.split(/(размер гранта|софинансирование|участники)\s*:/iu)
+  for (let index = 1; index < parts.length; index += 2) {
+    if (parts[index].toLowerCase() === label) return clean(parts[index + 1]) || null
+  }
+  return null
+}
+
+function competitionLinks($, row) {
+  const links = new Map()
+  for (const anchor of $(row).find('a[href]').toArray()) {
+    const href = $(anchor).attr('href')
+    const label = clean($(anchor).text())
+    if (!href || href.startsWith('#') || !label) continue
+    let target
+    try {
+      target = new URL(href, url)
+    } catch {
+      continue
+    }
+    // Only links attached to this competition by the Fund, on its own domain.
+    if (
+      target.protocol !== 'https:' ||
+      !['fasie.ru', 'www.fasie.ru'].includes(target.hostname) ||
+      target.username ||
+      target.password ||
+      target.port
+    )
+      continue
+    links.set(target.href, { label, url: target.href })
+  }
+  return [...links.values()]
+}
+
 export default {
   id: 'grants',
-  name: 'Фонд содействия инновациям',
+  name: operator,
   url,
   async collect({ get }) {
     const $ = load(await get(url))
@@ -67,6 +102,7 @@ export default {
       const titleIndex = columns.indexOf('конкурс')
       const termsIndex = columns.indexOf('основные условия')
       const statusIndex = columns.indexOf('текущий статус')
+      const topicsIndex = columns.findIndex((title) => title.startsWith('тематические направления'))
       if (!rows.length || Math.min(titleIndex, termsIndex, statusIndex) < 0) {
         throw new Error('ФСИ: изменилась структура таблицы конкурсов')
       }
@@ -78,6 +114,10 @@ export default {
         if (!title || !conditions || !state) throw new Error('ФСИ: неполные сведения о конкурсе')
         const terms = conditions.split(/Больше информации|Подробнее/i)[0].trim()
         const description = [theme, terms].filter(Boolean).join('. ')
+        const cofunding = labeledTerm(terms, 'софинансирование')
+        const overview = [theme, cofunding && 'Софинансирование — ' + cofunding]
+          .filter(Boolean)
+          .join('. ')
         items.push({
           key: title
             .toLowerCase()
@@ -91,6 +131,15 @@ export default {
           region: federal ? 'Вся Россия' : null,
           max: grantLimit(terms),
           ...intake(state),
+          details: {
+            asOf: null,
+            overview,
+            operator,
+            eligibility: labeledTerm(terms, 'участники'),
+            uses: topicsIndex >= 0 ? clean(cells.eq(topicsIndex).text()) || null : null,
+            stages: [],
+            links: competitionLinks($, row),
+          },
         })
       }
     }

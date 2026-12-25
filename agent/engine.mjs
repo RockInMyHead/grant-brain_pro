@@ -48,6 +48,10 @@ export function normalize(value, source) {
   const status = source.secondary ? 'unknown' : value.status
   if (!['open', 'upcoming', 'unknown', 'closed'].includes(status)) throw Error('Неизвестный статус')
   const region = tidy(value.region, 120)
+  const detailsFor = value.detailsFor ? urlOf(value.detailsFor) : null
+  if (detailsFor && (source.secondary || (detailsFor === url && !value.key) || !value.details)) {
+    throw Error('Дополнительные сведения должны вести к другой карточке из первоисточника')
+  }
   const regions = [
     ...new Set([region, ...(value.regions || [])].map((x) => tidy(x, 120)).filter(Boolean)),
   ].sort()
@@ -66,6 +70,35 @@ export function normalize(value, source) {
     description: tidy(value.description, 1600),
     evidence,
     period: tidy(value.period, 440),
+    ...(value.indexSummary && { indexSummary: tidy(value.indexSummary, 850) }),
+    ...(detailsFor && { detailsFor }),
+    ...(detailsFor && value.authoritative && { authoritative: true }),
+    ...(value.details && {
+      details: {
+        asOf: dateOf(value.details.asOf),
+        overview: tidy(value.details.overview || value.description, 1000),
+        operator: tidy(value.details.operator, 160),
+        eligibility: tidy(value.details.eligibility, 1000),
+        terms: tidy(value.details.terms, 1200),
+        uses: tidy(value.details.uses, 1000),
+        documents: tidy(value.details.documents, 1600),
+        stages: (value.details.stages || [])
+          .slice(0, 12)
+          .map((stage) => ({
+            name: tidy(stage.name, 120),
+            amount: Number.isSafeInteger(stage.amount) && stage.amount > 0 ? stage.amount : null,
+            description: tidy(stage.description, 480),
+          }))
+          .filter((stage) => stage.name),
+        links: (value.details.links || [])
+          .slice(0, 10)
+          .map((link) => ({
+            label: tidy(link.label, 120),
+            url: urlOf(link.url),
+          }))
+          .filter((link) => link.label),
+      },
+    }),
   }
   const id = 'gb-' + sha(url + '\n' + (value.key ?? '')).slice(0, 28)
   const body = JSON.stringify(data)
@@ -96,10 +129,11 @@ function save(db, source, run, result, requests) {
       issues.push((value.url || '') + ' ' + e.message)
     }
   }
-  if (!records.size) throw Error('Нет валидных записей. ' + issues.slice(0, 2).join(' '))
+  if (!records.size && !(source.incremental && result.attempted?.length))
+    throw Error('Нет валидных записей. ' + issues.slice(0, 2).join(' '))
   const previous = db.prepare('SELECT * FROM measures WHERE source=?').all(source.id)
   const current = previous.filter((r) => !r.archived)
-  if (current.length >= 8 && records.size < current.length * 0.55)
+  if (!source.incremental && current.length >= 8 && records.size < current.length * 0.55)
     throw Error('Резкое сокращение выдачи. Требуется проверка источника')
   const latest = db.prepare('SELECT as_of FROM feeds WHERE id=?').get(source.id).as_of
   if (latest && (!asOf || asOf < latest)) throw Error('Получена более старая версия индекса')
@@ -139,7 +173,7 @@ function save(db, source, run, result, requests) {
     }
   }
   // Only two consecutive successful full crawls can archive a missing item.
-  if (!partial)
+  if (!partial && !source.incremental)
     for (const old of current) {
       if (records.has(old.id)) continue
       db.prepare('UPDATE measures SET misses=misses+1,archived=? WHERE id=?').run(
@@ -157,6 +191,19 @@ function save(db, source, run, result, requests) {
       ON CONFLICT(name) DO UPDATE SET source=excluded.source,url=excluded.url,count=excluded.count,error=excluded.error,checked=excluded.checked`)
     for (const r of regions) {
       region.run(r.name, source.id, urlOf(r.url), r.error ? null : r.count, r.error || null, checked)
+    }
+  }
+  if (source.incremental) {
+    const updateCheck = db.prepare(`INSERT INTO detail_checks(source,url,checked,error) VALUES(?,?,?,?)
+      ON CONFLICT(source,url) DO UPDATE SET checked=excluded.checked,error=excluded.error`)
+    const accepted = new Set([...records.values()].map((item) => item.data.detailsFor))
+    for (const { url, error } of result.attempted ?? []) {
+      updateCheck.run(
+        source.id,
+        urlOf(url),
+        checked,
+        accepted.has(url) ? error || null : error || 'Сведения не приняты',
+      )
     }
   }
   const outcome = partial ? 'partial' : 'ok'
@@ -186,9 +233,14 @@ function save(db, source, run, result, requests) {
     asOf,
     message,
     new Date(
-      Date.now() + 3600000 * (source.secondary ? (partial ? 6 : 24) : partial ? 2 : 6),
+      Date.now() +
+        (source.incremental
+          ? 300000
+          : 3600000 * (source.secondary ? (partial ? 6 : 24) : partial ? 2 : 6)),
     ).toISOString(),
-    records.size,
+    source.incremental
+      ? db.prepare('SELECT count(*) AS n FROM measures WHERE source=? AND archived=0').get(source.id).n
+      : records.size,
     source.id,
   )
   return { source: source.id, outcome, seen: records.size, added, changed, removed, message }
@@ -227,6 +279,22 @@ export async function collect(db, options = {}) {
       ).run(source.id, source.name, source.url, source.secondary ? 1 : 0)
       const feed = db.prepare('SELECT * FROM feeds WHERE id=?').get(source.id)
       if (options.due && feed.next_due && feed.next_due > iso()) continue
+      const targets =
+        source.incremental || source.targetOperator
+          ? db
+              .prepare(
+                `SELECT m.data FROM measures m
+            JOIN feeds f ON f.id=m.source
+            LEFT JOIN detail_checks c ON c.source=? AND c.url=m.url
+            WHERE f.secondary=1 AND m.archived=0
+              AND (c.checked IS NULL OR c.checked<?)
+            ORDER BY c.checked, m.id`,
+              )
+              .all(source.id, new Date(Date.now() - 36 * 3600000).toISOString())
+              .map((row) => JSON.parse(row.data))
+              .filter((p) => !source.targetOperator || source.targetOperator.test(p.description || ''))
+          : []
+      if (source.incremental && !targets.length) continue
       const run = db
         .prepare("INSERT INTO runs(source,started,result) VALUES(?,?,'running')")
         .run(source.id, iso()).lastInsertRowid
@@ -239,7 +307,7 @@ export async function collect(db, options = {}) {
           .prepare('SELECT url FROM measures WHERE source=? AND archived=0')
           .all(source.id)
           .map((r) => r.url)
-        const data = await source.collect({ known, get })
+        const data = await source.collect({ known, get, targets }).finally(() => get.close())
         db.exec('BEGIN IMMEDIATE')
         try {
           summary = save(db, source, run, data, requests)
