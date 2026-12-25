@@ -9,17 +9,15 @@ import svg from './assets/mark.svg?raw'
 import {
   SessionProvider,
   useSession,
-  Artwork,
-  Bookmark,
   Icon,
   useCatalog,
   CatalogProvider,
-  sky,
 } from './shared'
 import { Auth, Account } from './Account'
 import { loginRoute } from './session'
 import { Catalog, catalogHeading } from './Catalog'
 import { About } from './About'
+import { Home } from './Home'
 import { ProgramDetail, Applications, Apply } from './Programs'
 import { isPublicRoute, navigate, readRoute, routeHref } from './routes'
 
@@ -100,7 +98,7 @@ function Header({ path, savedOnly }: { path: string; savedOnly: boolean }) {
           aria-label="Основная навигация"
         >
           {nav
-            .filter(([href]) => href !== '/sources' || user?.admin)
+            .filter(([href]) => (href !== '/sources' || user?.admin) && (path !== '/' || !['/about', '/sources'].includes(href)))
             .map(([href, label]) => (
               <a key={href} href={routeHref(href)} aria-current={active === href ? 'page' : undefined}>
                 {label}
@@ -120,7 +118,7 @@ function Header({ path, savedOnly }: { path: string; savedOnly: boolean }) {
             <div className="guest-links">
               <a href="#/login">Войти</a>
               <a className="primary" href="#/register">
-                Регистрация
+                {path === '/' ? 'Создать аккаунт' : 'Регистрация'}
               </a>
             </div>
           ) : (
@@ -205,122 +203,6 @@ function Header({ path, savedOnly }: { path: string; savedOnly: boolean }) {
         )}
       </div>
     </header>
-  )
-}
-
-function Home() {
-  const { programs } = useCatalog()
-  const available = programs.filter((p) => ['open', 'upcoming', 'unknown'].includes(p.status))
-  const selected = [
-    available.find((p) => p.status === 'open'),
-    available.find((p) => p.status === 'upcoming'),
-    available.find(
-      (p) =>
-        p.max &&
-        p.index === 2 &&
-        p.title.length < 75 &&
-        p.regions.length &&
-        /за[её]м|займ/iu.test(p.title),
-    ),
-  ]
-  const picks = [
-    ...new Set([...selected, ...available].filter((p): p is (typeof programs)[number] => !!p)),
-  ].slice(0, 3)
-  return (
-    <main className="home">
-      <section className="home-hero">
-        <div className="panorama">
-          <img src={sky} alt="" />
-        </div>
-        <div className="container hero-copy">
-          <h1>
-            Финансирование <em>для бизнеса</em>
-          </h1>
-          <p>Найдите гранты, субсидии, займы и акселераторы для бизнеса в России.</p>
-          <form className="hero-search" role="search" action="/catalog">
-            <label>
-              <Icon name="auto_awesome" size={25} />
-              <input
-                type="search"
-                name="q"
-                aria-label="На что нужны деньги?"
-                placeholder="На что нужны деньги?"
-              />
-            </label>
-            <button className="primary" aria-label="Подобрать">
-              Подобрать <Icon name="arrow_forward" />
-            </button>
-          </form>
-          <div className="suggestions">
-            <span>Например</span>
-            {['акселератор', 'оборудование', 'экспорт'].map((s) => (
-              <a key={s} href={'/catalog?q=' + encodeURIComponent(s)}>
-                {s}
-              </a>
-            ))}
-          </div>
-        </div>
-      </section>
-      <section className="container picks">
-        <div className="picks-heading">
-          <h2>Программы поддержки</h2>
-          <a href="/catalog">
-            Все программы <Icon name="arrow_forward" size={22} />
-          </a>
-        </div>
-        <div className="pick-grid">
-          {picks.map((p, i) => (
-            <article key={p.id} className="pick-card">
-              <div className="pick-image">
-                <Artwork index={i} />
-                <span className={'pick-type type-' + p.index}>{p.type}</span>
-                <strong>{p.amount || p.sourceName}</strong>
-              </div>
-              <div className="pick-body">
-                <div className="pick-title">
-                  <h3>
-                    <a href={'/program/' + p.id}>{p.title}</a>
-                  </h3>
-                  <Bookmark id={p.id} />
-                </div>
-                <div className="pick-meta">
-                  <span>
-                    <Icon name="location_on" size={19} />
-                    {p.region}
-                  </span>
-                  <span>
-                    <Icon name="calendar_month" size={19} />
-                    {p.deadline ? p.dateLabel : p.statusText}
-                  </span>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-        {!picks.length && (
-          <p className="live-empty">Нет актуальных карточек. Откройте каталог программ.</p>
-        )}
-        <a className="live-link" href="/about">
-          <Icon name="schedule" size={18} />
-          Как обновляются данные <Icon name="arrow_forward" size={18} />
-        </a>
-      </section>
-      <section className="container home-guide" aria-labelledby="home-guide-title">
-        <div className="home-guide-panel">
-          <header>
-            <h2 id="home-guide-title">Как получить поддержку</h2>
-            <a className="secondary" href="/catalog">
-              Открыть каталог <Icon name="arrow_forward" size={20} />
-            </a>
-          </header>
-          <ol>
-            <li><Icon name="search" /><h3>Найдите программу</h3><p>Выберите регион и вид поддержки. Сохраните подходящие варианты в избранное.</p></li>
-            <li><Icon name="description" /><h3>Сверьте условия</h3><p>Откройте сайт организатора и проверьте сроки, требования и список документов.</p></li>
-            <li><Icon name="assignment" /><h3>Подготовьте заявку</h3><p>Соберите черновик в личном кабинете и подайте заявку на сайте организатора.</p></li>
-          </ol>
-        </div>
-      </section>
-    </main>
   )
 }
 

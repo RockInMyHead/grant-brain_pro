@@ -34,7 +34,10 @@ try {
   }
   async function capture(name) {
     await page.evaluate(async () => {
-      await Promise.all([...document.images].map((im) => im.decode()))
+      await Promise.all([...document.images].map((im) => {
+        im.loading = 'eager'
+        return im.decode()
+      }))
       await document.fonts.ready
     })
     const width = page.viewportSize().width
@@ -64,9 +67,14 @@ try {
   assert.equal(await $('.sources-page').count(), 0)
   await go('about', '.about-page')
   assert.equal(await $('.about-page a[href="/#/sources"]').count(), 0)
-  await go('', '.pick-card')
-  const picks = await $('.pick-card').evaluateAll((cards) =>
-    cards.map((card) => card.querySelector('a[href^="/program/"]')?.getAttribute('href')),
+  await go('', '.welcome-kinds')
+  assert.equal(await $('.welcome-kind').count(), 4)
+  assert.equal(await $('.welcome-topic').count(), 3)
+  assert.equal(await $('.welcome-kind a[href="/catalog?kind=2"]').count(), 1)
+  await capture('guest')
+  await go('catalog', '.catalog-row')
+  const picks = await $('.catalog-row').evaluateAll((cards) =>
+    cards.slice(0, 3).map((card) => card.querySelector('a[href^="/program/"]')?.getAttribute('href')),
   )
   assert.equal(picks.length, 3)
   assert.equal(new Set(picks).size, 3)
@@ -77,7 +85,6 @@ try {
   const other = alternatives.find((p) => p.max !== null) ?? alternatives[0]
   assert(other, 'Нужна вторая актуальная программа для проверки формы')
   const firstRow = $('.catalog-row').filter({ has: $('a[href="' + picks[0] + '"]') })
-  await capture('guest')
   await $('.guest-links a[href="#/register"]').click()
   await $('.auth-shell').waitFor()
   await capture('register')
@@ -91,7 +98,8 @@ try {
   await form('password', { currentPassword: password, password: replacement })
   await $('[data-action="/password"] [role="status"]').waitFor()
   await $('.account-logout').click()
-  const firstCard = $('.pick-card').filter({ has: $('a[href="' + picks[0] + '"]') })
+  await go('catalog', '.catalog-row')
+  const firstCard = firstRow
   await firstCard.locator('.gb-bookmark').click()
   await $('.auth-shell').waitFor()
   await form('login', { email, password })
@@ -166,7 +174,7 @@ try {
       ['about', '.about-page'],
       ['sources', '.sources-page'],
       ...featured.map(({ id }) => ['program/' + id, '[data-program="' + id + '"]']),
-      ['', '.pick-card'],
+      ['', '.welcome-kinds'],
     ]) {
       await go(path, sel)
       await capture(path.replace('/', '-') || 'home')

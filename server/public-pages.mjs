@@ -1,3 +1,4 @@
+import welcome from '../src/home-content.json' with { type: 'json' }
 import { snapshot } from './registry.mjs'
 
 const pageSize = 18
@@ -128,30 +129,34 @@ function programList(programs) {
 }
 
 function home(data) {
-  const { active } = data
-  const available = active
-  const picks = [...new Set([
-    available.find((p) => p.status === 'open'),
-    available.find((p) => p.status === 'upcoming'),
-    available.find((p) => p.max && p.type === 'Займ' && p.title.length < 75 &&
-      p.regions.length && /за[её]м|займ/iu.test(p.title)),
-    ...available,
-  ].filter(Boolean))].slice(0, 3)
+  const examplePrograms = welcome.exampleUrls.map(url =>
+    data.programs.find(p => [p.url, p.details?.url, p.official?.url].includes(url)),
+  ).filter(Boolean)
+  const mobile = (heading, content) => `<section class="fallback-mobile"><h2>${escape(heading)}</h2>${content}</section>`
+  const explain = (rows) => list(rows.map(([title, description]) => `<strong>${escape(title)}</strong> ${escape(description)}`))
   return {
     title: 'Гранты, субсидии и займы для бизнеса в России | Grantbrain',
     description: 'Найдите гранты, субсидии, льготные займы и акселераторы для бизнеса в России. Фильтры по регионам и ссылки на условия и документы организаторов.',
     canonical: '/',
     schema: 'WebSite',
-    body: `<h1>Финансирование для бизнеса</h1>
-      <p>Найдите гранты, субсидии, займы и акселераторы для бизнеса в России.</p>
-      <form role="search" action="/catalog"><label>На что нужны деньги? <input type="search" name="q"></label> <button>Подобрать</button></form>
-      ${section('Программы поддержки', programList(picks))}
-      ${navigation(data)}
-      <section><h2>Как получить поддержку</h2><ol>
-      <li>Выберите регион и вид поддержки в каталоге.</li>
-      <li>Сверьте сроки, требования и документы на сайте организатора.</li>
-      <li>Подготовьте черновик в личном кабинете и подайте заявку организатору.</li>
-      </ol><p>${link('/about', 'Как обновляются данные')}</p></section>`,
+    body: `<h1>Поддержка для бизнеса</h1>
+      ${paragraph(welcome.intro)}
+      <form role="search" action="/catalog"><label>На что нужна поддержка? <input type="search" name="q"></label>
+      <label>Регион <select name="region"><option value="">Все регионы</option>
+      ${data.regionalNames.map(name => `<option>${escape(name)}</option>`).join('')}</select></label>
+      <button>Найти программы</button></form>
+      ${section('Поддержка по задачам', list(welcome.topics.map(([name, description, , query]) =>
+        link(landingPath('q', query), name) + paragraph(description))))}
+      ${section('Виды поддержки', list(welcome.kinds.map(([name, description], index) =>
+        link(landingPath('kind', index), name) + paragraph(description))))}
+      ${section('Поддержка в вашем регионе', list(welcome.regions.filter(name => data.regionalNames.includes(name)).map(name =>
+        link(landingPath('region', name), name))) + link('/catalog', 'Посмотреть все регионы'))}
+      ${examplePrograms.length ? mobile('Примеры программ', programList(examplePrograms)) : ''}
+      ${section('От поиска до заявки', explain(welcome.steps) + section('Перед подачей', explain(welcome.checks)))}
+      ${mobile('Откуда сведения', explain(welcome.sources) + link('/about', 'Как проверяются данные'))}
+      ${mobile('Личный кабинет', link('/#/account', 'Войти в кабинет'))}
+      ${section('Частые вопросы', `<dl>${welcome.questions.map(([q,a]) => fact(q,escape(a))).join('')}</dl>`)}
+      ${section('Найдите поддержку для своего бизнеса', link('/catalog', 'Открыть каталог'))}`,
   }
 }
 
@@ -386,7 +391,7 @@ function render(template, page, origin, socialImage) {
     <a href="/">Grantbrain</a> · <a href="/catalog">Каталог</a> · <a href="/about">Как работает Grantbrain</a>
     </nav></header><main>${breadcrumbs?.length === 2 ? `<p>${link('/catalog', 'Каталог программ')}</p>` : ''}${body}</main></div>`
   const html = template.replace(/<title>[^<]*<\/title>/, () => tags.join('\n    '))
-    .replace('</head>', '  <style>.public-fallback{max-width:68rem;margin:auto;padding:1.5rem;line-height:1.55}.public-fallback h1{line-height:1.2;margin-block:2rem 1rem}.public-fallback h2{margin-block:1.5rem .7rem}.public-fallback a{color:#146f62;text-decoration:underline}.public-fallback article,.public-fallback section{margin-block:1.25rem}.public-fallback dt{font-weight:700}.public-fallback dd{margin:0 0 .45rem}.public-fallback summary{cursor:pointer}.public-fallback input,.public-fallback button{padding:.4rem;border:1px solid #657984;border-radius:.25rem}.public-fallback form{margin-block:1rem}</style>\n  </head>')
+    .replace('</head>', '  <style>@media(min-width:761px){.fallback-mobile{display:none}}.public-fallback{max-width:68rem;margin:auto;padding:1.5rem;line-height:1.55}.public-fallback h1{line-height:1.2;margin-block:2rem 1rem}.public-fallback h2{margin-block:1.5rem .7rem}.public-fallback a{color:#146f62;text-decoration:underline}.public-fallback article,.public-fallback section{margin-block:1.25rem}.public-fallback dt{font-weight:700}.public-fallback dd{margin:0 0 .45rem}.public-fallback summary{cursor:pointer}.public-fallback input,.public-fallback button{padding:.4rem;border:1px solid #657984;border-radius:.25rem}.public-fallback form{margin-block:1rem}</style>\n  </head>')
     .replace('<div id="root"></div>', () => '<div id="root">' + layout + '</div>')
   return { code: page.status ?? 200, type: 'text/html; charset=utf-8', body: html, robots }
 }

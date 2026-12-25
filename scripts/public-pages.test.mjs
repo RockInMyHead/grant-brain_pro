@@ -16,7 +16,7 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
     return { response, document }
   }
   const { document: home } = await crawl('/')
-  assert.equal(home('main h1').text(), 'Финансирование для бизнеса')
+  assert.equal(home('main h1').text(), 'Поддержка для бизнеса')
   assert.equal(home('link[rel=canonical]').attr('href'), canonical + '/')
   assert(home('meta[name=description]').attr('content'))
   assert.equal(JSON.parse(home('script[type="application/ld+json"]').text())['@graph'][0]['@type'], 'WebSite')
