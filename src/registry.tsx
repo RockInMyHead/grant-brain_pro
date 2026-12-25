@@ -103,7 +103,7 @@ const price = (n: number) =>
       : n % 1e3 === 0
         ? n / 1e3 + ' тыс.'
         : n.toLocaleString('ru-RU')
-function convert(p: RecordData, feed: Feed): Program {
+function convert(p: RecordData, feed?: Feed): Program {
   const region = p.region || p.regions.join(', ') || 'Регион не указан'
   const amount = p.max ? 'до ' + price(p.max) + ' ₽' : ''
   const index = [0, 1, 2, 0, 1][types.indexOf(p.type)] ?? 1
@@ -113,9 +113,9 @@ function convert(p: RecordData, feed: Feed): Program {
     amount,
     region,
     description: p.description || '',
-    sourceUrl: p.sourceUrl ?? feed.url,
-    secondary: !!feed.secondary,
-    sourceName: feed.name,
+    sourceUrl: p.sourceUrl ?? feed?.url ?? p.url,
+    secondary: !!feed?.secondary,
+    sourceName: feed?.name ?? '',
     statusText: states[p.status],
     dateLabel: p.deadline ? 'До ' + formatTime(p.deadline) : p.period || 'Срок не указан',
   }

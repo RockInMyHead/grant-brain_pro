@@ -36,7 +36,9 @@ test('Каталог, профили, сессии, заявки, изоляци
     return state
   }
   const { items, feeds, regions, runs } = await request({}, '/catalog')
-  assert(items.length && feeds.length && regions.length && runs.length, 'Каталог не загружен')
+  assert(items.length && feeds.length && regions.length, 'Каталог не загружен')
+  assert.equal(runs.length, 0)
+  assert.deepEqual(Object.keys(feeds[0]).sort(), ['id', 'name', 'secondary', 'url'])
   assert.equal(new Set(items.map((p) => p.id)).size, items.length)
   const sources = new Map(feeds.map((f) => [f.id, f]))
   for (const program of items) {

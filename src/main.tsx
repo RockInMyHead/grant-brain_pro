@@ -94,7 +94,9 @@ function Header({ path, savedOnly }: { path: string; savedOnly: boolean }) {
           className={'main-nav' + (panel === 'menu' ? ' opened' : '')}
           aria-label="Основная навигация"
         >
-          {nav.map(([href, label]) => (
+          {nav
+            .filter(([href]) => href !== '/sources' || user?.admin)
+            .map(([href, label]) => (
             <a key={href} href={'#' + href} aria-current={active === href ? 'page' : undefined}>
               {label}
               {href === '/applications' && !!applications.length && (
@@ -203,6 +205,7 @@ function Header({ path, savedOnly }: { path: string; savedOnly: boolean }) {
 
 function Home() {
   const [query, setQuery] = useState('')
+  const { user } = useSession()
   const { programs, regions } = useCatalog()
   const available = programs.filter((p) => ['open', 'upcoming', 'unknown'].includes(p.status))
   const selected = [
@@ -301,13 +304,15 @@ function Home() {
           ))}
         </div>
         {!picks.length && (
-          <p className="live-empty">Нет актуальных карточек. Проверьте состояние источников.</p>
+          <p className="live-empty">Нет актуальных карточек. Откройте каталог программ.</p>
         )}
-        <a className="live-link" href="#/sources">
-          <Icon name="schedule" size={18} />
-          Как обновляются данные · Проверено регионов {regions.filter((x) => !x.error).length} из{' '}
-          {regions.length || '—'} <Icon name="arrow_forward" size={18} />
-        </a>
+        {user?.admin && (
+          <a className="live-link" href="#/sources">
+            <Icon name="schedule" size={18} />
+            Как обновляются данные · Проверено регионов {regions.filter((x) => !x.error).length} из{' '}
+            {regions.length || '—'} <Icon name="arrow_forward" size={18} />
+          </a>
+        )}
       </section>
       <section className="container home-guide" aria-labelledby="home-guide-title">
         <div className="home-guide-panel">
@@ -408,7 +413,10 @@ function App() {
     window.scrollTo(0, 0)
     const title = savedOnly
       ? 'Избранное'
-      : (program?.title ?? applying?.title ?? titles[path] ?? nav.find((n) => n[0] === path)?.[1])
+      : (program?.title ??
+        applying?.title ??
+        titles[path] ??
+        (path === '/sources' && !user?.admin ? undefined : nav.find((n) => n[0] === path)?.[1]))
     document.title = (title || 'Страница не найдена') + ' — Grantbrain'
     if (path === '/booking' && user) void refresh().catch(() => {})
   }, [path, savedOnly, program?.title, applying?.title, refresh, user?.id])
@@ -430,7 +438,7 @@ function App() {
         content = <Account />
         break
       case '/sources':
-        content = <Sources />
+        content = user?.admin ? <Sources /> : <Redirect to="/catalog" />
         break
       case '/catalog':
         content = <Catalog query={query} />

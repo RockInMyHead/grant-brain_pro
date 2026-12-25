@@ -4,6 +4,7 @@ import {
   Icon,
   useCatalog,
   useSaved,
+  useSession,
   states,
   types as typeNames,
   type Program,
@@ -182,6 +183,7 @@ function CatalogRow({ program: p }: { program: Program }) {
 
 export function Catalog({ query }: { query: URLSearchParams }) {
   const saved = useSaved()
+  const { user } = useSession()
   const { programs, regions: coverage, feeds } = useCatalog()
   const regions = [
     'Все регионы',
@@ -276,10 +278,12 @@ export function Catalog({ query }: { query: URLSearchParams }) {
           <button onClick={() => update('source', '')}>
             {feeds.find((f) => f.id === source)?.name} ×
           </button>
-        ) : (
+        ) : user?.admin ? (
           <a href="#/sources">
             Источники и проверка данных <Icon name="arrow_forward" size={17} />
           </a>
+        ) : (
+          <span>Каталог мер поддержки</span>
         )}
         <span>Для записей из индекса ГИСП уточняйте приём у организатора.</span>
       </div>

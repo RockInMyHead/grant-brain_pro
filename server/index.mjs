@@ -6,6 +6,7 @@ import { resolve, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { connect } from './database.mjs'
 import { api } from './api.mjs'
+import { handleAuthGet } from './oauth.mjs'
 import { check, HttpError } from './security.mjs'
 
 const dir = fileURLToPath(new URL('../dist/', import.meta.url))
@@ -60,12 +61,21 @@ export function start({
     )
     try {
       const localPort = server.address().port
-      check(
-        ['127.0.0.1:' + localPort, 'localhost:' + localPort].includes(req.headers.host),
-        'Неверный адрес.',
-        403,
-      )
+      const allowedHosts = new Set([
+        '127.0.0.1:' + localPort,
+        'localhost:' + localPort,
+        ...(process.env.GRANTBRAIN_HOSTS || '')
+          .split(',')
+          .map((h) => h.trim())
+          .filter(Boolean),
+      ])
+      check(allowedHosts.has(req.headers.host), 'Неверный адрес.', 403)
       const path = req.url.split('?')[0]
+      if (
+        req.method === 'GET' &&
+        (path === '/api/verify' || path === '/api/auth/yandex' || path === '/api/auth/yandex/callback')
+      )
+        return handleAuthGet(db, req, res, path)
       if (path.startsWith('/api/')) return json(res, 200, await handle(req, res, path.slice(4)))
       check(req.method === 'GET' || req.method === 'HEAD', 'Метод не поддерживается.', 405)
       const file = files.get(path === '/' ? '/index.html' : path)

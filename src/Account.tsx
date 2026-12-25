@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Icon, sky, useSession } from './shared'
+import yandexYa from './assets/yandex-ya.svg'
 import './account.css'
 
 function Password({
@@ -76,7 +77,8 @@ function AccountForm({
     setError('')
     setSuccess(false)
     try {
-      await mutate(action, data, (code, issuedAt) => setIssued({ code, issuedAt }))
+      const result = await mutate(action, data, (code, issuedAt) => setIssued({ code, issuedAt }))
+      if (result.pendingVerification) return
       if (next) {
         window.location.hash = next
         return
@@ -141,11 +143,48 @@ function AccountForm({
   )
 }
 
+function yandexError() {
+  const query = new URLSearchParams(location.hash.split('?')[1] || '')
+  const error = query.get('error')
+  if (error === 'yandex-config')
+    return 'Вход через Яндекс ещё не подключён. Зарегистрируйте приложение Яндекс OAuth и укажите ключи на сервере.'
+  if (error === 'yandex') return 'Не удалось войти через Яндекс. Повторите попытку.'
+  if (error === 'verify') return 'Ссылка подтверждения недействительна или устарела. Запросите новое письмо.'
+  return ''
+}
+
+function YandexButton({ next }: { next: string }) {
+  return (
+    <a className="yandex-id-btn" href={'/api/auth/yandex?next=' + encodeURIComponent(next)}>
+      <img src={yandexYa} alt="" width={24} height={24} />
+      Войти с Яндекс ID
+    </a>
+  )
+}
+
 export function Auth({ action, next }: { action: AuthAction; next: string }) {
+  const { pendingVerification, mutate } = useSession()
   const register = action === '/register'
   const recover = action === '/recover'
   const params = '?next=' + encodeURIComponent(next)
   const switchUrl = (action === '/login' ? '#/register' : '#/login') + params
+  const [resendBusy, setResendBusy] = useState(false)
+  const [resendError, setResendError] = useState('')
+  const oauthError = yandexError()
+
+  async function resend() {
+    if (!pendingVerification || resendBusy) return
+    setResendBusy(true)
+    setResendError('')
+    try {
+      await mutate('/verify/resend', { email: pendingVerification })
+    } catch (reason) {
+      setResendError(reason instanceof Error ? reason.message : 'Не удалось отправить письмо.')
+    } finally {
+      setResendBusy(false)
+    }
+  }
+
   return (
     <main className="container auth-shell">
       <div className="auth-panel">
@@ -156,6 +195,24 @@ export function Auth({ action, next }: { action: AuthAction; next: string }) {
           </p>
         </div>
         <div className="auth-content">
+          {pendingVerification ? (
+            <>
+              <h1>Проверьте почту</h1>
+              <p className="auth-intro">
+                Мы отправили письмо на {pendingVerification}. Откройте ссылку из письма, чтобы
+                подтвердить регистрацию.
+              </p>
+              {resendError && (
+                <p className="account-error" role="alert">
+                  {resendError}
+                </p>
+              )}
+              <button className="secondary" type="button" onClick={() => void resend()} disabled={resendBusy}>
+                {resendBusy ? 'Отправляем…' : 'Отправить письмо ещё раз'}
+              </button>
+            </>
+          ) : (
+            <>
           <h1>{recover ? 'Новый пароль' : register ? 'Регистрация' : 'Вход в аккаунт'}</h1>
           <p className="auth-intro">
             {recover
@@ -164,6 +221,17 @@ export function Auth({ action, next }: { action: AuthAction; next: string }) {
                 ? 'Создайте аккаунт для работы с заявками и избранным.'
                 : 'Войдите, чтобы открыть свои заявки и избранное.'}
           </p>
+          {oauthError && (
+            <p className="account-error" role="alert">
+              {oauthError}
+            </p>
+          )}
+          {!recover && (
+            <>
+              <YandexButton next={next} />
+              <p className="auth-divider">или</p>
+            </>
+          )}
           <AccountForm
             key={action}
             action={action}
@@ -223,6 +291,8 @@ export function Auth({ action, next }: { action: AuthAction; next: string }) {
               {recover ? 'Вернуться ко входу' : register ? 'Войти' : 'Зарегистрироваться'}
             </a>
           </p>
+            </>
+          )}
         </div>
       </div>
     </main>
@@ -231,6 +301,7 @@ export function Auth({ action, next }: { action: AuthAction; next: string }) {
 
 export function Account() {
   const { user, applications, saved, booking, logout } = useSession()
+  const showSources = !!user?.admin
   const [signingOut, setSigningOut] = useState(false)
   const [openRecovery, setOpenRecovery] = useState(false)
   const [error, setError] = useState('')
@@ -295,6 +366,7 @@ export function Account() {
           <b>{saved.length}</b>
           <Icon name="arrow_forward" size={22} />
         </a>
+        {(booking || showSources) && (
         <a href={booking ? '#/confirmation' : '#/sources'}>
           <span>
             <Icon name={booking ? 'videocam' : 'schedule'} size={26} />
@@ -307,6 +379,7 @@ export function Account() {
           </strong>
           <Icon name="arrow_forward" size={22} />
         </a>
+        )}
       </nav>
       <div className="account-settings">
         <section>

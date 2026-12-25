@@ -1,5 +1,7 @@
 import { snapshot } from './registry.mjs'
 import { change, state, transaction, userFor } from './database.mjs'
+import { issueVerification } from './oauth.mjs'
+import { isAdmin, publicCatalog } from './admin.mjs'
 import {
   check,
   emailAddress,
@@ -53,32 +55,46 @@ function replacePassword(db, res, id, hash, token) {
 export function api(db) {
   const limit = makeLimiter()
   return async (req, res, path) => {
+    const token = getToken(req)
     if (req.method === 'GET' && path === '/catalog') {
       db.exec('BEGIN')
       try {
         const result = snapshot(db)
         db.exec('COMMIT')
-        return result
+        return isAdmin(userFor(db, token)) ? result : publicCatalog(result)
       } catch (error) {
         db.exec('ROLLBACK')
         throw error
       }
     }
-    const token = getToken(req)
     if (req.method === 'GET' && path === '/session') return state(db, userFor(db, token)?.id)
     check(req.method === 'POST', 'Метод не поддерживается.', 405)
     check(
-      req.headers.origin === 'http://' + req.headers.host && req.headers['x-grantbrain'] === '1',
+      (req.headers.origin === 'http://' + req.headers.host ||
+        req.headers.origin === 'https://' + req.headers.host) &&
+        req.headers['x-grantbrain'] === '1',
       'Недопустимый источник запроса.',
       403,
     )
     const body = await readBody(req)
     const ip = req.socket.remoteAddress
     const user = userFor(db, token)
-    if (path === '/login' || path === '/register' || path === '/recover') {
+    if (path === '/login' || path === '/register' || path === '/recover' || path === '/verify/resend') {
       limit('auth:' + ip, 40)
       const email = emailAddress(body.email)
       limit('email:' + ip + ':' + email, 12)
+      if (path === '/verify/resend') {
+        const account = db.prepare('SELECT id,email_verified FROM users WHERE email=?').get(email)
+        if (account && !account.email_verified) {
+          try {
+            await issueVerification(db, req, account.id, email)
+          } catch (e) {
+            console.error('Verification mail', e.code ?? e.name)
+            check(false, 'Не удалось отправить письмо подтверждения. Повторите попытку.', 503)
+          }
+        }
+        return { ...state(db, null), pendingVerification: email }
+      }
       if (path === '/recover') {
         const digest = recoveryHash(body.code)
         const account = db
@@ -99,27 +115,49 @@ export function api(db) {
             message,
             401,
           )
+          db.prepare('UPDATE users SET email_verified=1 WHERE id=?').run(account.id)
           return replacePassword(db, res, account.id, hash, token)
         })
       }
       if (path === '/register') {
         const name = field(body.name, 2, 80, 'Укажите имя длиной от 2 до 80 символов.')
         const hash = await hashPassword(body.password)
-        return transaction(db, () => {
+        const existing = db.prepare('SELECT id,email_verified FROM users WHERE email=?').get(email)
+        if (existing?.email_verified) check(false, 'Этот адрес уже зарегистрирован. Войдите в аккаунт.', 409)
+        let id = existing?.id
+        if (existing && !existing.email_verified) {
+          db.prepare('UPDATE users SET name=?, password_hash=? WHERE id=?').run(name, hash, existing.id)
+        } else {
           const created = db
-            .prepare(
-              'INSERT INTO users(name,email,password_hash) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING',
-            )
+            .prepare('INSERT INTO users(name,email,password_hash,email_verified) VALUES(?,?,?,0)')
             .run(name, email, hash)
-          check(created.changes, 'Этот адрес уже зарегистрирован. Войдите в аккаунт.', 409)
-          const id = created.lastInsertRowid
-          setSession(db, res, id, token)
-          return state(db, id)
-        })
+          id = created.lastInsertRowid
+        }
+        try {
+          const issued = await issueVerification(db, req, id, email)
+          if (issued.autoVerified) {
+            setSession(db, res, id, token)
+            return state(db, id)
+          }
+        } catch (e) {
+          console.error('Verification mail', e.code ?? e.name)
+          check(false, 'Не удалось отправить письмо подтверждения. Повторите попытку.', 503)
+        }
+        return { ...state(db, null), pendingVerification: email }
       }
-      const account = db.prepare('SELECT id,password_hash FROM users WHERE email=?').get(email)
-      const valid = await matches(body.password, account?.password_hash)
+      const account = db.prepare('SELECT id,password_hash,email_verified FROM users WHERE email=?').get(email)
+      const valid =
+        Boolean(account?.password_hash?.startsWith('scrypt-v1:')) &&
+        (await matches(body.password, account?.password_hash))
       check(valid && account, 'Неверная почта или пароль.', 401)
+      if (!account.email_verified) {
+        try {
+          await issueVerification(db, req, account.id, email)
+        } catch (e) {
+          console.error('Verification mail', e.code ?? e.name)
+        }
+        check(false, 'Подтвердите почту. Мы отправили письмо со ссылкой.', 403)
+      }
       return transaction(db, () => {
         check(
           db

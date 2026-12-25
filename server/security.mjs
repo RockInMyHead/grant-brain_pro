@@ -84,10 +84,16 @@ export function setSession(db, res, id, previous) {
       Date.now() + lifetime * 1000,
     )
   const secure = process.env.COOKIE_SECURE === '1' ? '; Secure' : ''
-  res.setHeader(
-    'Set-Cookie',
+  appendCookie(
+    res,
     'gb_session=' + token + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + (id ? lifetime : 0) + secure,
   )
+}
+
+export function appendCookie(res, cookie) {
+  const prev = res.getHeader('Set-Cookie')
+  if (!prev) res.setHeader('Set-Cookie', cookie)
+  else res.setHeader('Set-Cookie', [].concat(prev, cookie))
 }
 
 export function makeLimiter() {

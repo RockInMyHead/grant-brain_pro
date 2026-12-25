@@ -9,7 +9,16 @@ CREATE TABLE IF NOT EXISTS users (
   company TEXT NOT NULL DEFAULT '',
   region TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
+  email_verified INTEGER NOT NULL DEFAULT 0 CHECK(email_verified IN (0,1)),
+  yandex_id TEXT UNIQUE,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS email_tokens (
+  token_digest TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  purpose TEXT NOT NULL CHECK(purpose IN ('verify')),
+  expires_at INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS sessions (

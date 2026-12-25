@@ -121,7 +121,7 @@ try {
   )
   assert(accelerators.length)
   for (const href of accelerators) assert.equal(lookup(href).type, 'Акселератор')
-  await go('sources', '.sources-page')
+  await go('sources', '.catalog')
   const sample = items.find(
     (p) => p.source === 'gisp-index' && p.region && p.region !== 'Вся Россия' && canStart(p),
   )
@@ -148,7 +148,7 @@ try {
       ['apply/' + first.id, '[name=withdraw]'],
       ['apply/' + other.id, '[name=save]'],
       ['catalog', '.catalog-row'],
-      ['sources', '.sources-page'],
+      ['sources', '.catalog'],
       ...featured.map(({ id }) => ['program/' + id, '[data-program="' + id + '"]']),
       ['', '.pick-card'],
     ]) {

@@ -26,7 +26,9 @@ type State = {
     company: string
     region: string
     recoveryIssuedAt: number | null
+    admin?: boolean
   } | null
+  pendingVerification?: string | null
   saved: string[]
   applications: Application[]
   busySlots: Slot[]
@@ -39,7 +41,7 @@ type Session = State & {
     path: string,
     body?: unknown,
     onCode?: (code: string, issuedAt: number) => void,
-  ) => Promise<void>
+  ) => Promise<State>
   toggle: (id: string) => void
   markRead: () => void
   logout: () => Promise<void>
@@ -47,6 +49,7 @@ type Session = State & {
 const guest: State = {
   user: null,
   saved: [],
+  pendingVerification: null,
   booking: null,
   busySlots: [],
   applications: [],
@@ -79,7 +82,7 @@ async function request(
         'X-Account-Id': id ? String(id) : '',
       },
       cache: 'no-store',
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(30000),
       body: JSON.stringify(body),
     })
   } catch {
@@ -99,7 +102,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State | null>(null)
   const [warning, setWarning] = useState('')
   const [initialError, setInitialError] = useState(false)
-  const queue = useRef(Promise.resolve())
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
   const pendingFavorite = useRef<string | null>(null)
   const channel = useRef<BroadcastChannel | null>(null)
   const current = useRef<State>(guest)
@@ -109,7 +112,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setState(next)
   }
   // Serialize writes and session reads so an older response cannot replace newer account data.
-  const enqueue = useCallback((task: () => Promise<void>) => {
+  const enqueue = useCallback(<T,>(task: () => Promise<T>) => {
     const job = queue.current.then(task)
     queue.current = job.catch(() => {})
     return job
@@ -118,7 +121,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () =>
       enqueue(async () => {
         try {
-          accept(await request('/session'))
+          const next = await request('/session')
+          if (!next.user && current.current.pendingVerification)
+            next.pendingVerification = current.current.pendingVerification
+          accept(next)
           setInitialError(false)
         } catch (e) {
           setInitialError(true)
@@ -162,7 +168,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           if (path === '/register' || path === '/login' || path === '/recover') {
             const id = pendingFavorite.current
             pendingFavorite.current = null
-            if (id && !next.saved.includes(id)) {
+            if (id && next.user && !next.saved.includes(id)) {
               try {
                 accept(await request('/favorites', { programId: id, saved: true }, next.user?.id))
               } catch {
@@ -171,6 +177,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             }
           }
           channel.current?.postMessage('refresh')
+          return current.current
         } catch (e) {
           if (e instanceof RequestError && e.status === 401 && path !== '/login') accept(guest)
           throw e
@@ -200,7 +207,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }
   useEffect(() => {
     const clearIntent = () => {
-      if (!/^#\/(register|login|recover)(\?|$)/.test(location.hash)) pendingFavorite.current = null
+      if (!/^#\/(register|login|recover|verify)(\?|$)/.test(location.hash)) pendingFavorite.current = null
     }
     window.addEventListener('hashchange', clearIntent)
     return () => window.removeEventListener('hashchange', clearIntent)
