@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import {
-  Artwork,
   Bookmark,
   Icon,
   useCatalog,
@@ -11,7 +10,14 @@ import {
   type Status,
   formatTime,
 } from './shared'
+import { programArt } from './program-art'
 import './catalog.css'
+
+const programIllustrations = import.meta.glob<string>('./assets/support/*.webp', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+})
 
 const types = ['Гранты', 'Субсидии', 'Займы и кредиты', 'Акселераторы', 'Другие меры']
 const statuses = Object.keys(states) as Status[]
@@ -134,10 +140,11 @@ function CheckGroup({
 }
 
 function CatalogRow({ program: p }: { program: Program }) {
+  const illustration = programIllustrations[`./assets/support/${programArt(p)}.webp`]
   return (
     <article className="catalog-row">
-      <div className="catalog-art">
-        <Artwork index={p.index} compact />
+      <div className="catalog-art" aria-hidden="true">
+        <img src={illustration} alt="" decoding="async" draggable={false} />
       </div>
       <div className="catalog-summary">
         <div className="catalog-tags">

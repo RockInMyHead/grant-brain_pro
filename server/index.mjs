@@ -17,6 +17,7 @@ const contentTypes = {
   '.woff': 'font/woff',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
 }
 function staticFiles() {
   const files = new Map()
