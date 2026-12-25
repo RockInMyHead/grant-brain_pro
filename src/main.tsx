@@ -309,6 +309,21 @@ function Home() {
           {regions.length || '—'} <Icon name="arrow_forward" size={18} />
         </a>
       </section>
+      <section className="container home-guide" aria-labelledby="home-guide-title">
+        <div className="home-guide-panel">
+          <header>
+            <h2 id="home-guide-title">Как получить поддержку</h2>
+            <a className="secondary" href="#/catalog">
+              Открыть каталог <Icon name="arrow_forward" size={20} />
+            </a>
+          </header>
+          <ol>
+            <li><Icon name="search" /><h3>Найдите программу</h3><p>Выберите регион и вид поддержки. Сохраните подходящие варианты в избранное.</p></li>
+            <li><Icon name="description" /><h3>Сверьте условия</h3><p>Откройте сайт организатора и проверьте сроки, требования и список документов.</p></li>
+            <li><Icon name="assignment" /><h3>Подготовьте заявку</h3><p>Соберите черновик в личном кабинете и подайте заявку на сайте организатора.</p></li>
+          </ol>
+        </div>
+      </section>
     </main>
   )
 }
