@@ -1,0 +1,64 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { openRegistry, stateOf } from '../server/registry.mjs'
+import { sources } from '../agent/compiled.mjs'
+import { sha } from '../agent/transport.mjs'
+
+test('Реестр — документальные основания и точность статусов', () => {
+  const db = openRegistry()
+  try {
+    db.exec('BEGIN')
+    const pages = new Map(
+      db
+        .prepare('SELECT id,requests FROM runs')
+        .all()
+        .map((r) => [r.id, JSON.parse(r.requests || '[]')]),
+    )
+    const rows = db
+      .prepare('SELECT m.*,f.secondary FROM measures m JOIN feeds f ON f.id=m.source')
+      .all()
+    assert(rows.length)
+    const observed = new Set()
+    for (const row of rows) {
+      const p = JSON.parse(row.data)
+      observed.add(row.source)
+      assert.equal(sha(row.data), row.hash)
+      const link = row.secondary ? p.sourceUrl : p.url
+      assert(
+        pages
+          .get(row.run_id)
+          .some((q) => q.status === 200 && q.url === link && q.sha256?.length === 64),
+        link,
+      )
+      const status = stateOf(row, p)
+      if (row.secondary) assert.notEqual(status, 'open')
+      if (status === 'open') {
+        assert(p.deadline && p.evidence)
+        const end = new Date(p.deadlineAt || p.deadline + 'T23:59:59+03:00').getTime()
+        assert.equal(stateOf(row, p, end + 1001), 'closed')
+      }
+      if (p.status !== 'closed' && !p.deadline)
+        assert.equal(
+          stateOf(row, p, Date.parse(row.seen) + 4 * 86400000),
+          row.archived ? 'archived' : 'stale',
+        )
+    }
+    for (const feed of sources) assert(observed.has(feed.id), feed.id)
+    const coverage = db.prepare('SELECT * FROM coverage').all()
+    assert(coverage.length >= 89)
+    assert.equal(coverage.filter((r) => r.error).length, 0)
+    for (const r of coverage) {
+      assert.equal(
+        rows.filter((x) => x.secondary && !x.archived && JSON.parse(x.data).regions.includes(r.name))
+          .length,
+        r.count,
+        r.name,
+      )
+    }
+    assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok')
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), [])
+    db.exec('COMMIT')
+  } finally {
+    db.close()
+  }
+})

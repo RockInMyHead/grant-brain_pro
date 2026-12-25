@@ -1,0 +1,42 @@
+{
+  "name": "grantbrain",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build && npm start",
+    "build": "tsc --noEmit && vite build && node scripts/licenses.mjs && node scripts/agent-build.mjs",
+    "preview": "npm start",
+    "test": "npm run build && node --test scripts/api.test.mjs scripts/registry.test.mjs && node scripts/check.mjs",
+    "start": "node server/index.mjs",
+    "agent": "node agent/run.mjs",
+    "agent:due": "node agent/run.mjs --due",
+    "agent:build": "node scripts/agent-build.mjs",
+    "agent:report": "node agent/report.mjs",
+    "agent:login": "node agent/service.mjs login",
+    "agent:enable": "node agent/service.mjs enable",
+    "agent:stop": "node agent/service.mjs stop",
+    "agent:status": "node agent/service.mjs status"
+  },
+  "dependencies": {
+    "@fontsource-variable/onest": "^5.2.0",
+    "@fontsource-variable/playfair-display": "^5.2.0",
+    "@fontsource/sora": "^5.2.0",
+    "cheerio": "1.1.2",
+    "material-symbols": "^0.35.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "robots-parser": "3.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "^1.66.1",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.0"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

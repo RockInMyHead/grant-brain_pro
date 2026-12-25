@@ -1,0 +1,325 @@
+.sources-page {
+  padding-block: 34px 80px;
+  color: #101931;
+}
+.sources-page h1 {
+  font-size: clamp(29px, 3.6vw, 48px);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  margin: 20px 0 28px;
+  line-height: 1.16;
+}
+.sources-page h2 {
+  font-size: clamp(22px, 2vw, 28px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.source-numbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.source-numbers > * {
+  background: #e8efff;
+  border-radius: 20px;
+  padding: 24px;
+  color: #2547bb;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.source-numbers > a:nth-child(2) {
+  background: #dbf6ed;
+  color: #05664f;
+}
+.source-numbers > a:nth-child(3) {
+  background: #edeaff;
+  color: #6045ae;
+}
+.source-numbers > div {
+  background: #101931;
+  color: white;
+}
+.source-numbers b {
+  font-size: clamp(31px, 3.4vw, 45px);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  display: block;
+}
+.source-numbers small {
+  font-size: 0.58em;
+}
+.sources-page section {
+  margin-top: 24px;
+  background: white;
+  border-radius: 24px;
+  border: 1px solid #e2e7f0;
+  padding: clamp(18px, 2.5vw, 34px);
+}
+.sources-page p {
+  color: #54637b;
+  line-height: 1.55;
+  max-width: 900px;
+  margin: 10px 0 20px;
+}
+.source-list article,
+.run-row {
+  border-top: 1px solid #e8ecf4;
+  display: grid;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 0;
+  font-size: 15px;
+  line-height: 1.38;
+}
+.source-list article {
+  grid-template-columns: 1.48fr 1fr 1fr 110px 85px;
+}
+.source-list small {
+  font-size: 13px;
+  display: block;
+  color: #57677f;
+  margin-block: 4px;
+}
+.source-list a {
+  font-weight: 550;
+  color: #204be5;
+}
+.sources-page a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.feed-count,
+.coverage-grid a,
+.coverage-search,
+.live-link,
+.catalog-info,
+.catalog-info a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.feed-count {
+  justify-content: flex-end;
+}
+.source-list [data-result] {
+  padding: 6px 11px;
+  text-align: center;
+  color: #9b4808;
+  border-radius: 10px;
+  background: #fff0d9;
+  font-size: 14px;
+  font-weight: 500;
+}
+.source-list [data-result='ok'] {
+  color: #08624a;
+  background: #dcf7ee;
+}
+.source-list .feed-error {
+  grid-column: 1/-1;
+  overflow-wrap: anywhere;
+  color: #9b4808;
+}
+.run-row {
+  grid-template-columns: 1fr 1.3fr 0.65fr 2.2fr;
+  font-size: 14px;
+  color: #526078;
+  overflow-wrap: anywhere;
+}
+.run-row strong {
+  font-weight: 550;
+  color: #101931;
+}
+.coverage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 36px;
+}
+.coverage-grid a {
+  border-top: 1px solid #e8ecf4;
+  justify-content: space-between;
+  font-size: 15px;
+  min-height: 54px;
+  padding-block: 10px;
+}
+.coverage-grid b {
+  font-weight: 550;
+  color: #204be5;
+}
+.coverage-search {
+  max-width: 460px;
+  border-radius: 14px;
+  border: 1px solid #ced7e7;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  color: #536380;
+}
+.coverage-search input {
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  font: inherit;
+}
+.coverage-search:focus-within {
+  border-color: var(--blue);
+}
+.live-empty {
+  padding: 24px 0;
+}
+.live-link {
+  color: #4e607c;
+  font-size: 14px;
+  margin: 22px 0 42px;
+  width: fit-content;
+}
+.live-link:hover,
+.catalog-info a,
+.catalog-info button {
+  color: #204be5;
+}
+.home .pick-image strong {
+  font-size: 7.1cqw;
+  max-width: 62%;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+}
+.home .pick-card,
+.home .pick-body {
+  display: flex;
+  flex-direction: column;
+}
+.home .pick-body {
+  flex: 1;
+  justify-content: space-between;
+}
+.home .pick-title {
+  align-items: flex-start;
+}
+.home .pick-title h3 {
+  overflow-wrap: anywhere;
+}
+.home .pick-meta {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.catalog .catalog-heading {
+  margin-bottom: 12px;
+}
+.catalog-info {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #526077;
+  margin-bottom: 24px;
+  line-height: 1.45;
+}
+.catalog .catalog-summary h3,
+.catalog .catalog-summary p {
+  overflow-wrap: anywhere;
+}
+.catalog .catalog-summary p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.catalog .catalog-select > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.catalog .catalog-region .catalog-select {
+  width: clamp(138px, 17vw, 260px);
+}
+.catalog .catalog-region .catalog-select > span:first-child {
+  white-space: normal;
+  line-height: 1.12;
+  font-size: 14px;
+}
+.catalog .catalog-offer strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.catalog .catalog-offer .amount-missing {
+  font-size: 15px;
+  color: #52627a;
+  font-weight: 500;
+}
+.catalog .catalog-tags > span {
+  min-width: 0;
+}
+.catalog .catalog-date {
+  flex-wrap: wrap;
+  line-height: 1.35;
+}
+.catalog-origin {
+  font-size: 14px;
+  line-height: 1.45;
+  margin-bottom: 7px;
+  color: #52627a;
+}
+.catalog [data-state='open'] {
+  color: #087055;
+}
+.more-results {
+  width: 100%;
+  margin-top: 20px;
+  min-height: 52px;
+}
+@media (max-width: 980px) {
+  .source-numbers,
+  .coverage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .source-list article,
+  .run-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .source-list article > div:first-child {
+    grid-column: 1/-1;
+  }
+  .source-list [data-result] {
+    justify-self: start;
+  }
+}
+@media (max-width: 680px) {
+  .coverage-grid {
+    grid-template-columns: 1fr;
+  }
+  .sources-page p,
+  .source-list article {
+    font-size: 14px;
+  }
+  .source-numbers {
+    gap: 10px;
+  }
+  .source-numbers > * {
+    border-radius: 17px;
+    padding: 16px;
+    font-size: 13px;
+  }
+  .source-list article,
+  .run-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-wrap: anywhere;
+  }
+  .run-row > *:last-child {
+    grid-column: 1/-1;
+  }
+  .catalog .catalog-region .catalog-select {
+    width: 100%;
+  }
+  .catalog .catalog-region {
+    min-height: 40px;
+  }
+  .catalog .catalog-summary p {
+    display: none;
+  }
+  .catalog .catalog-offer .amount-missing {
+    font-size: 13px;
+  }
+  .catalog .catalog-toolbar {
+    flex-wrap: wrap;
+  }
+}

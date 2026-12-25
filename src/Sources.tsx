@@ -1,0 +1,138 @@
+import { useState } from 'react'
+import { formatTime, Icon, useCatalog } from './shared'
+const labels: Record<string, string> = {
+  ok: 'Получено',
+  partial: 'Частично',
+  error: 'Сбой',
+  running: 'Сбор',
+  interrupted: 'Прервано',
+}
+export function Sources() {
+  const { feeds, regions, programs, runs } = useCatalog()
+  const [search, setSearch] = useState('')
+  const open = programs.filter((p) => p.status === 'open').length
+  const count = regions.filter((r) => !r.error).length
+  const rows = regions.filter((r) => r.name.toLowerCase().includes(search.trim().toLowerCase()))
+  const current = programs.filter((p) => !['archived', 'stale', 'closed'].includes(p.status))
+  const indexed = programs.filter((p) => p.secondary && p.status !== 'archived')
+  return (
+    <main className="container sources-page">
+      <a href="#/catalog" className="program-back">
+        <Icon name="arrow_back" size={20} />
+        Каталог программ
+      </a>
+      <h1>Источники и обновления</h1>
+      <div className="source-numbers">
+        <a href="#/catalog">
+          <b>{current.length.toLocaleString('ru-RU')}</b>В каталоге
+        </a>
+        <a href="#/catalog?state=0">
+          <b>{open.toLocaleString('ru-RU')}</b>Подтверждён приём
+        </a>
+        <a href="#/catalog?source=gisp-index">
+          <b>{indexed.length.toLocaleString('ru-RU')}</b>Из индекса ГИСП
+        </a>
+        <div>
+          <b>
+            {count} <small>из {regions.length || '—'}</small>
+          </b>
+          Страниц регионов получено
+        </div>
+      </div>
+      <section>
+        <h2>Состояние источников</h2>
+        <p>
+          Прямые источники проверяются раз в 6 часов, региональный индекс — раз в сутки. Время
+          московское. Если сайт не ответил, остаётся последняя успешная выгрузка.
+        </p>
+        <div className="source-list">
+          {feeds.map((f) => (
+            <article key={f.id}>
+              <div>
+                <a href={f.url} target="_blank" rel="noreferrer">
+                  {f.name} ↗
+                </a>
+                <small>
+                  {f.secondary ? 'Вторичный источник' : 'Сайт организации'}
+                  {f.asOf ? ' · данные от ' + formatTime(f.asOf) : ''}
+                </small>
+              </div>
+              <div>
+                <small>Последний сбор</small>
+                {formatTime(f.successful)}
+              </div>
+              <div>
+                <small>Следующая проверка с</small>
+                {formatTime(f.nextDue)}
+              </div>
+              <span data-result={f.result}>{labels[f.result] || 'В очереди'}</span>
+              <a className="feed-count" href={'#/catalog?source=' + f.id}>
+                {f.total}
+                <Icon name="arrow_forward" size={18} />
+              </a>
+              {f.message && <small className="feed-error">{f.message}</small>}
+            </article>
+          ))}
+          {!feeds.length && <p>Первая загрузка ещё не завершена.</p>}
+        </div>
+      </section>
+      <section>
+        <h2>Регионы России</h2>
+        <p>
+          Числа показывают, сколько местных мер найдено на страницах «Стыковки». Федеральные меры
+          учитываются отдельно. Условия участия и сроки по ссылкам на ГИСП требуют сверки с
+          организатором.
+        </p>
+        <label className="coverage-search">
+          <Icon name="search" />
+          <input
+            type="search"
+            placeholder="Найти регион"
+            aria-label="Найти регион"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <div className="coverage-grid">
+          {rows.map((r) => (
+            <a
+              key={r.name}
+              href={'#/catalog?region=' + encodeURIComponent(r.name)}
+              title={r.error || 'Проверено ' + formatTime(r.checked)}
+            >
+              <span>{r.name}</span>
+              <b>{r.error ? 'Сбой' : r.count}</b>
+            </a>
+          ))}
+        </div>
+        {!rows.length && (
+          <p>{regions.length ? 'Регион не найден' : 'Обход регионов ещё не завершён.'}</p>
+        )}
+      </section>
+      <section>
+        <h2>Журнал проверок</h2>
+        <p>
+          Изменения включают уточнения при разборе данных. Переход срока подачи отслеживается отдельно.
+        </p>
+        {runs.map((r) => (
+          <div className="run-row" key={r.id}>
+            <time>{formatTime(r.started)}</time>
+            <strong>{feeds.find((f) => f.id === r.source)?.name}</strong>
+            <span>{labels[r.result]}</span>
+            <span>
+              {r.message ||
+                'Получено ' +
+                  r.seen +
+                  ' · новых ' +
+                  r.added +
+                  ' · изменено ' +
+                  r.changed +
+                  ' · в архив ' +
+                  r.removed}
+            </span>
+          </div>
+        ))}
+      </section>
+    </main>
+  )
+}

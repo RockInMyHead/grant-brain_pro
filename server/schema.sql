@@ -1,0 +1,75 @@
+PRAGMA foreign_keys = ON;
+PRAGMA journal_mode = WAL;
+PRAGMA busy_timeout = 5000;
+
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL CHECK(length(name) BETWEEN 2 AND 80),
+  company TEXT NOT NULL DEFAULT '',
+  region TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_digest TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS sessions_expiration ON sessions(expires_at);
+
+CREATE TABLE IF NOT EXISTS programs (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS favorites (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  program_id TEXT NOT NULL REFERENCES programs(id),
+  PRIMARY KEY(user_id, program_id)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS applications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  program_id TEXT NOT NULL REFERENCES programs(id),
+  title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 120),
+  description TEXT NOT NULL CHECK(length(description)<=4000),
+  amount INTEGER NOT NULL CHECK(amount>=0),
+  status TEXT NOT NULL CHECK(status IN ('draft','review')),
+  updated_at TEXT NOT NULL,
+  UNIQUE(user_id, program_id)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS bookings (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  day INTEGER NOT NULL CHECK(day BETWEEN 11 AND 15),
+  time TEXT NOT NULL CHECK(time IN ('10:00','12:30','15:00','17:30')),
+  UNIQUE(day,time)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS notices (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  message TEXT NOT NULL,
+  path TEXT NOT NULL,
+  seen INTEGER NOT NULL DEFAULT 0 CHECK(seen IN (0,1)),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+CREATE INDEX IF NOT EXISTS notices_user ON notices(user_id, id DESC);
+PRAGMA user_version = 2;
+
+CREATE TABLE IF NOT EXISTS recovery_codes (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  code_digest TEXT NOT NULL,
+  issued_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS expert_slots (
+  day INTEGER NOT NULL,
+  time TEXT NOT NULL,
+  confirmed INTEGER NOT NULL DEFAULT 0 CHECK(confirmed IN (0,1)),
+  PRIMARY KEY(day,time)
+) STRICT;

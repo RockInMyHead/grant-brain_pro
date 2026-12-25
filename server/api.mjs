@@ -1,0 +1,168 @@
+import { snapshot } from './registry.mjs'
+import { change, state, transaction, userFor } from './database.mjs'
+import {
+  check,
+  emailAddress,
+  field,
+  getToken,
+  hashPassword,
+  matches,
+  setSession,
+  makeLimiter,
+  createRecoveryCode,
+  recoveryHash,
+} from './security.mjs'
+
+async function readBody(req) {
+  check(
+    req.headers['content-type']?.split(';')[0].trim() === 'application/json',
+    'Требуется JSON.',
+    415,
+  )
+  const chunks = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    check(size <= 32768, 'Слишком большой запрос.', 413)
+    chunks.push(chunk)
+  }
+  let parsed
+  try {
+    parsed = JSON.parse(Buffer.concat(chunks).toString())
+  } catch {
+    check(false, 'Проверьте формат запроса.')
+  }
+  check(parsed && typeof parsed === 'object' && !Array.isArray(parsed), 'Ожидается объект JSON.')
+  return parsed
+}
+
+// Must run in the caller's transaction. Password changes revoke all other access.
+function replacePassword(db, res, id, hash, token) {
+  db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hash, id)
+  db.prepare('DELETE FROM sessions WHERE user_id=?').run(id)
+  db.prepare('DELETE FROM recovery_codes WHERE user_id=?').run(id)
+  db.prepare('INSERT INTO notices(user_id,message,path) VALUES(?,?,?)').run(
+    id,
+    'Пароль изменён. Другие сеансы завершены. При необходимости создайте новый код восстановления.',
+    '/account',
+  )
+  setSession(db, res, id, token)
+  return state(db, id)
+}
+
+export function api(db) {
+  const limit = makeLimiter()
+  return async (req, res, path) => {
+    if (req.method === 'GET' && path === '/catalog') {
+      db.exec('BEGIN')
+      try {
+        const result = snapshot(db)
+        db.exec('COMMIT')
+        return result
+      } catch (error) {
+        db.exec('ROLLBACK')
+        throw error
+      }
+    }
+    const token = getToken(req)
+    if (req.method === 'GET' && path === '/session') return state(db, userFor(db, token)?.id)
+    check(req.method === 'POST', 'Метод не поддерживается.', 405)
+    check(
+      req.headers.origin === 'http://' + req.headers.host && req.headers['x-grantbrain'] === '1',
+      'Недопустимый источник запроса.',
+      403,
+    )
+    const body = await readBody(req)
+    const ip = req.socket.remoteAddress
+    const user = userFor(db, token)
+    if (path === '/login' || path === '/register' || path === '/recover') {
+      limit('auth:' + ip, 40)
+      const email = emailAddress(body.email)
+      limit('email:' + ip + ':' + email, 12)
+      if (path === '/recover') {
+        const digest = recoveryHash(body.code)
+        const account = db
+          .prepare(
+            `SELECT u.id FROM users u JOIN recovery_codes r ON u.id=r.user_id
+          WHERE u.email=? AND r.code_digest=?`,
+          )
+          .get(email, digest)
+        const message = 'Неверная почта или код восстановления.'
+        check(account, message, 401)
+        const hash = await hashPassword(body.password)
+        return transaction(db, () => {
+          // The code could have been used or replaced while hashing the new password.
+          check(
+            db
+              .prepare('SELECT 1 FROM recovery_codes WHERE user_id=? AND code_digest=?')
+              .get(account.id, digest),
+            message,
+            401,
+          )
+          return replacePassword(db, res, account.id, hash, token)
+        })
+      }
+      if (path === '/register') {
+        const name = field(body.name, 2, 80, 'Укажите имя длиной от 2 до 80 символов.')
+        const hash = await hashPassword(body.password)
+        return transaction(db, () => {
+          const created = db
+            .prepare(
+              'INSERT INTO users(name,email,password_hash) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING',
+            )
+            .run(name, email, hash)
+          check(created.changes, 'Этот адрес уже зарегистрирован. Войдите в аккаунт.', 409)
+          const id = created.lastInsertRowid
+          setSession(db, res, id, token)
+          return state(db, id)
+        })
+      }
+      const account = db.prepare('SELECT id,password_hash FROM users WHERE email=?').get(email)
+      const valid = await matches(body.password, account?.password_hash)
+      check(valid && account, 'Неверная почта или пароль.', 401)
+      return transaction(db, () => {
+        check(
+          db
+            .prepare('SELECT 1 FROM users WHERE id=? AND password_hash=?')
+            .get(account.id, account.password_hash),
+          'Пароль изменился. Войдите заново.',
+          401,
+        )
+        setSession(db, res, account.id, token)
+        return state(db, account.id)
+      })
+    }
+    if (path === '/logout') {
+      setSession(db, res, null, token)
+      return state(db, null)
+    }
+    check(user, 'Войдите в аккаунт, чтобы продолжить.', 401)
+    check(req.headers['x-account-id'] === String(user.id), 'Сменился аккаунт. Обновите страницу.', 409)
+    if (path === '/password' || path === '/recovery-code') {
+      limit('password:' + user.id, 10)
+      const old = db.prepare('SELECT password_hash FROM users WHERE id=?').get(user.id)
+      check(await matches(body.currentPassword, old.password_hash), 'Неверный текущий пароль.')
+      if (path === '/recovery-code') {
+        return transaction(db, () => {
+          check(userFor(db, token)?.id === user.id, 'Войдите в аккаунт заново.', 401)
+          const { code, hash } = createRecoveryCode()
+          db.prepare(
+            `INSERT INTO recovery_codes(user_id,code_digest,issued_at) VALUES(?,?,?)
+            ON CONFLICT(user_id) DO UPDATE SET code_digest=excluded.code_digest,issued_at=excluded.issued_at`,
+          ).run(user.id, hash, Date.now())
+          return { ...state(db, user.id), recoveryCode: code }
+        })
+      }
+      check(body.password !== body.currentPassword, 'Придумайте новый пароль.')
+      const hash = await hashPassword(body.password)
+      return transaction(db, () => {
+        check(userFor(db, token)?.id === user.id, 'Войдите в аккаунт заново.', 401)
+        return replacePassword(db, res, user.id, hash, token)
+      })
+    }
+    return transaction(db, () => {
+      change(db, user.id, path, body)
+      return state(db, user.id)
+    })
+  }
+}

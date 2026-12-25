@@ -1,0 +1,415 @@
+import { useEffect, useState } from 'react'
+import {
+  Artwork,
+  Bookmark,
+  Icon,
+  useCatalog,
+  useSaved,
+  states,
+  types as typeNames,
+  type Program,
+  type Status,
+  formatTime,
+} from './shared'
+import './catalog.css'
+
+const types = ['Гранты', 'Субсидии', 'Займы и кредиты', 'Акселераторы', 'Другие меры']
+const statuses = Object.keys(states) as Status[]
+
+const sortOptions = [
+  'По актуальности',
+  'Сначала ближайшие',
+  'По убыванию суммы',
+  'По возрастанию суммы',
+]
+
+function tokens(text: string) {
+  return (
+    text
+      .toLowerCase()
+      .replaceAll('ё', 'е')
+      .match(/[а-яa-z0-9]+/g) ?? []
+  )
+}
+
+function searchPrograms(text: string, programs: Program[]) {
+  const words = tokens(text).filter(
+    (word) =>
+      !/^(я|на|и|или|для|в|из|с|по|у|мне|мой|нужны|нужен|нужна|хочу|деньги|проект|бизнес|финансирование)$/.test(
+        word,
+      ),
+  )
+  if (!words.length) return programs
+  // Prefer terms from the name and synonyms to incidental mentions in descriptions.
+  const scores = programs.map((p) => {
+    const primary = tokens([p.title, p.type, types[typeNames.indexOf(p.type)], p.sourceName].join(' '))
+    const secondary = tokens([p.description, p.region, p.amount, p.evidence].join(' '))
+    return words.reduce((score, word) => {
+      const match = (field: string) =>
+        word.length <= 2 ? word === field : field.startsWith(word.slice(0, 5))
+      return score + (primary.some(match) ? 2 : secondary.some(match) ? 1 : 0)
+    }, 0)
+  })
+  return programs
+    .map((program, i) => ({ program, score: scores[i] }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.program)
+}
+
+function countLabel(count: number) {
+  const form = new Intl.PluralRules('ru').select(count)
+  return (
+    count.toLocaleString('ru-RU') +
+    (form === 'one' ? ' программа' : form === 'few' ? ' программы' : ' программ')
+  )
+}
+
+function Select({
+  label,
+  choices,
+  value,
+  onChange,
+}: {
+  label: string
+  choices: string[]
+  value: number
+  onChange: (index: number) => void
+}) {
+  return (
+    <label className="catalog-select">
+      <span aria-hidden="true">{choices[value]}</span>
+      <Icon name="keyboard_arrow_down" size={19} />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+      >
+        {choices.map((choice, i) => (
+          <option key={choice} value={i}>
+            {choice}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function CheckGroup({
+  label,
+  choices,
+  selected,
+  onChange,
+}: {
+  label: string
+  choices: string[]
+  selected: string[]
+  onChange: (next: string[]) => void
+}) {
+  return (
+    <fieldset className="catalog-group">
+      <legend>{label}</legend>
+      {choices.map((choice, i) => {
+        const id = String(i)
+        return (
+          <label key={choice}>
+            <input
+              type="checkbox"
+              checked={selected.includes(id)}
+              onChange={(event) =>
+                onChange(
+                  event.target.checked ? [...selected, id] : selected.filter((val) => val !== id),
+                )
+              }
+            />
+            <span>
+              <Icon name="check" size={16} />
+            </span>
+            {choice}
+          </label>
+        )
+      })}
+    </fieldset>
+  )
+}
+
+function CatalogRow({ program: p }: { program: Program }) {
+  return (
+    <article className="catalog-row">
+      <div className="catalog-art">
+        <Artwork index={p.index} compact />
+      </div>
+      <div className="catalog-summary">
+        <div className="catalog-tags">
+          <span className={'catalog-kind kind-' + p.index}>{p.type}</span>
+          <span>
+            <Icon name="location_on" size={17} />
+            {p.region}
+          </span>
+        </div>
+        <h3>{p.title}</h3>
+        {p.description && <p>{p.description}</p>}
+        <div className="catalog-origin">
+          {p.sourceName} · {formatTime(p.asOf ?? p.checked.slice(0, 10))}
+        </div>
+        <div className="catalog-date">
+          <Icon name="calendar_month" size={18} />
+          <span data-state={p.status}>{p.statusText}</span>
+          {p.deadline && ' · ' + p.dateLabel}
+        </div>
+      </div>
+      <div className="catalog-offer">
+        <div>
+          <strong className={!p.max ? 'amount-missing' : ''}>{p.amount || 'Сумма не указана'}</strong>
+          <span className="catalog-bookmark">
+            <Bookmark id={p.id} />
+          </span>
+        </div>
+        <a href={'#/program/' + p.id} className="secondary" aria-label={'Подробнее — ' + p.title}>
+          Подробнее <Icon name="arrow_forward" size={21} />
+        </a>
+      </div>
+    </article>
+  )
+}
+
+export function Catalog({ query }: { query: URLSearchParams }) {
+  const saved = useSaved()
+  const { programs, regions: coverage, feeds } = useCatalog()
+  const regions = [
+    'Все регионы',
+    'Вся Россия',
+    ...Array.from(new Set([...coverage.map((r) => r.name), ...programs.flatMap((p) => p.regions)]))
+      .filter((x) => x !== 'Вся Россия')
+      .sort((a, b) => a.localeCompare(b, 'ru')),
+  ]
+  const [limit, setLimit] = useState(18)
+  useEffect(() => setLimit(18), [query.toString()])
+  const source = query.get('source') || ''
+  const [small, setSmall] = useState(() => window.matchMedia('(max-width:740px)').matches)
+  useEffect(() => {
+    const media = window.matchMedia('(max-width:740px)')
+    const resize = () => setSmall(media.matches)
+    media.addEventListener('change', resize)
+    return () => media.removeEventListener('change', resize)
+  }, [])
+  const search = query.get('q') ?? ''
+  const [text, setText] = useState(search)
+  const [open, setOpen] = useState(false)
+  useEffect(() => setText(search), [search])
+
+  const onlySaved = query.get('saved') === '1'
+  const region = Math.max(0, regions.indexOf(query.get('region') ?? ''))
+  const sort = Math.max(
+    0,
+    sortOptions.findIndex((_, i) => String(i) === query.get('sort')),
+  )
+  const selectedKinds = query.getAll('kind')
+  const selectedStates = query.getAll('state')
+  const min = query.get('min') ?? ''
+  const max = query.get('max') ?? ''
+  const invalidRange = Boolean(max) && Number(min) > Number(max)
+
+  function update(key: string, value: string | string[]) {
+    const next = new URLSearchParams(query)
+    next.delete(key)
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (entry) next.append(key, entry)
+    }
+
+    window.history.replaceState(
+      window.history.state,
+      '',
+      '#/catalog' + (next.toString() ? '?' + next : ''),
+    )
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  }
+
+  function clear() {
+    setText('')
+    window.history.replaceState(window.history.state, '', '#/catalog' + (onlySaved ? '?saved=1' : ''))
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  }
+
+  const results = searchPrograms(
+    search,
+    programs.filter(
+      (p) =>
+        (!onlySaved || saved.includes(p.id)) &&
+        (!source || p.source === source) &&
+        (!selectedKinds.length || selectedKinds.includes(String(typeNames.indexOf(p.type)))) &&
+        (selectedStates.length
+          ? selectedStates.includes(String(statuses.indexOf(p.status)))
+          : onlySaved || !!source || ['open', 'upcoming', 'unknown'].includes(p.status)) &&
+        (!region || p.regions.includes(regions[region])) &&
+        (!min || (p.max !== null && p.max >= Number(min))) &&
+        (!max || (p.max !== null && p.max <= Number(max))),
+    ),
+  )
+  if (sort === 1) results.sort((a, b) => (a.deadline || 'z').localeCompare(b.deadline || 'z'))
+  if (sort === 2) results.sort((a, b) => (b.max ?? -1) - (a.max ?? -1))
+  if (sort === 3) results.sort((a, b) => (a.max ?? Infinity) - (b.max ?? Infinity))
+  const emptySaved = onlySaved && saved.length === 0
+
+  return (
+    <main className="container catalog">
+      <div className="catalog-heading">
+        <h1>{onlySaved ? 'Избранное' : 'Каталог программ'}</h1>
+        {onlySaved && (
+          <a href="#/catalog">
+            Все программы <Icon name="arrow_forward" size={20} />
+          </a>
+        )}
+      </div>
+      <div className="catalog-info">
+        {source ? (
+          <button onClick={() => update('source', '')}>
+            {feeds.find((f) => f.id === source)?.name} ×
+          </button>
+        ) : (
+          <a href="#/sources">
+            Источники и проверка данных <Icon name="arrow_forward" size={17} />
+          </a>
+        )}
+        <span>Для записей из индекса ГИСП уточняйте приём у организатора.</span>
+      </div>
+      <form
+        className="catalog-search"
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault()
+          update('q', text.trim())
+        }}
+      >
+        <label className="catalog-text">
+          <Icon name="search" size={25} />
+          <input
+            aria-label="Поиск программ"
+            type="search"
+            value={text}
+            placeholder={small ? 'Название или цель' : 'Название программы или цель финансирования'}
+            onChange={(event) => {
+              setText(event.target.value)
+              if (!event.target.value && search) update('q', '')
+            }}
+          />
+        </label>
+        <div className="catalog-region">
+          <Icon name="location_on" size={21} />
+          <Select
+            label="Регион"
+            choices={regions}
+            value={region}
+            onChange={(i) => update('region', i ? regions[i] : '')}
+          />
+        </div>
+        <button type="submit" className="primary">
+          Найти
+        </button>
+      </form>
+      <div className="catalog-body">
+        <aside className="catalog-filters">
+          <h2>
+            Фильтры <Icon name="tune" size={23} />
+          </h2>
+          <button
+            type="button"
+            className="catalog-toggle"
+            aria-expanded={open}
+            aria-controls="catalog-filters"
+            onClick={() => setOpen(!open)}
+          >
+            <Icon name="tune" size={22} /> Фильтры
+            <Icon name={open ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} size={20} />
+          </button>
+          <div id="catalog-filters" className={open ? 'is-open' : ''}>
+            <CheckGroup
+              label="Вид поддержки"
+              choices={types}
+              selected={selectedKinds}
+              onChange={(next) => update('kind', next)}
+            />
+            <CheckGroup
+              label="Статус программы"
+              choices={statuses.map((k) => states[k])}
+              selected={selectedStates}
+              onChange={(next) => update('state', next)}
+            />
+            <fieldset className="catalog-amount">
+              <legend>Сумма поддержки</legend>
+              <div>
+                <input
+                  aria-label="Сумма от, ₽"
+                  placeholder="От, ₽"
+                  value={min}
+                  inputMode="numeric"
+                  maxLength={12}
+                  aria-invalid={invalidRange}
+                  onChange={(e) => update('min', e.target.value.replace(/\D/g, ''))}
+                />
+                <input
+                  aria-label="Сумма до, ₽"
+                  placeholder="До, ₽"
+                  value={max}
+                  inputMode="numeric"
+                  maxLength={12}
+                  aria-invalid={invalidRange}
+                  onChange={(e) => update('max', e.target.value.replace(/\D/g, ''))}
+                />
+              </div>
+              {invalidRange && <p role="alert">Минимальная сумма больше максимальной</p>}
+            </fieldset>
+            <button className="secondary" onClick={clear}>
+              Сбросить фильтры
+            </button>
+            <button className="primary" onClick={() => setOpen(false)}>
+              Показать результаты ({results.length})
+            </button>
+          </div>
+        </aside>
+        <section className="catalog-results" aria-label="Результаты поиска">
+          <div className="catalog-toolbar">
+            <h2 aria-live="polite">{countLabel(results.length)}</h2>
+            <div>
+              <Icon name="sort" size={22} />
+              <Select
+                label="Сортировка"
+                choices={sortOptions}
+                value={sort}
+                onChange={(i) => update('sort', i ? String(i) : '')}
+              />
+            </div>
+          </div>
+          {results.slice(0, limit).map((p) => (
+            <CatalogRow program={p} key={p.id} />
+          ))}
+          {results.length > limit && (
+            <button className="secondary more-results" onClick={() => setLimit((l) => l + 18)}>
+              Показать ещё {Math.min(18, results.length - limit)}
+            </button>
+          )}
+          {!results.length && (
+            <div className="catalog-empty">
+              <Icon name={emptySaved ? 'bookmark_border' : 'search_off'} size={38} />
+              <h3>{emptySaved ? 'Здесь пока нет программ' : 'Программы не найдены'}</h3>
+              <p>
+                {emptySaved
+                  ? 'Нажмите на закладку в карточке программы, чтобы сохранить её.'
+                  : 'Измените запрос или сбросьте фильтры.'}
+              </p>
+              {emptySaved ? (
+                <a className="secondary" href="#/catalog">
+                  В каталог
+                </a>
+              ) : (
+                <button className="secondary" onClick={clear}>
+                  Сбросить фильтры
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  )
+}

@@ -1,0 +1,193 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+
+export const types = ['Грант', 'Субсидия', 'Займ', 'Акселератор', 'Поддержка']
+export const states = {
+  open: 'Идёт приём',
+  upcoming: 'Набор объявлен',
+  unknown: 'Уточните приём',
+  closed: 'Приём завершён',
+  stale: 'Данные устарели',
+  archived: 'В архиве',
+}
+export type Status = keyof typeof states
+type RecordData = {
+  id: string
+  title: string
+  type: string
+  region: string | null
+  regions: string[]
+  source: string
+  sourceUrl?: string
+  url: string
+  max: number | null
+  deadline: string | null
+  start: string | null
+  period: string | null
+  status: Status
+  deadlineAt: string | null
+  description: string | null
+  checked: string
+  updated: string
+  asOf: string | null
+  evidence: string
+}
+export type Program = Omit<RecordData, 'region' | 'description' | 'sourceUrl'> & {
+  region: string
+  description: string
+  sourceUrl: string
+  index: number
+  amount: string
+  statusText: string
+  dateLabel: string
+  secondary: boolean
+  sourceName: string
+}
+type Feed = {
+  id: string
+  name: string
+  url: string
+  result: string
+  message: string | null
+  checked: string | null
+  nextDue: string | null
+  successful: string | null
+  secondary: number
+  asOf: string | null
+  total: number
+}
+type Region = { name: string; count: number | null; checked: string; url: string; error: string | null }
+type Run = {
+  id: number
+  source: string
+  started: string
+  result: string
+  seen: number
+  added: number
+  changed: number
+  removed: number
+  message: string | null
+}
+type CatalogState = { programs: Program[]; feeds: Feed[]; regions: Region[]; runs: Run[] }
+const CatalogContext = createContext<CatalogState | null>(null)
+export const formatTime = (value?: string | null) =>
+  value
+    ? new Date(value).toLocaleString('ru-RU', {
+        timeZone: 'Europe/Moscow',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        ...(value.length > 10 ? { hour: '2-digit', minute: '2-digit' } : {}),
+      })
+    : '—'
+const price = (n: number) =>
+  n % 1e9 === 0
+    ? n / 1e9 + ' млрд'
+    : n % 1e6 === 0
+      ? n / 1e6 + ' млн'
+      : n % 1e3 === 0
+        ? n / 1e3 + ' тыс.'
+        : n.toLocaleString('ru-RU')
+function convert(p: RecordData, feed: Feed): Program {
+  const region = p.region || p.regions.join(', ') || 'Регион не указан'
+  const amount = p.max ? 'до ' + price(p.max) + ' ₽' : ''
+  const index = [0, 1, 2, 0, 1][types.indexOf(p.type)] ?? 1
+  return {
+    ...p,
+    index,
+    amount,
+    region,
+    description: p.description || '',
+    sourceUrl: p.sourceUrl ?? feed.url,
+    secondary: !!feed.secondary,
+    sourceName: feed.name,
+    statusText: states[p.status],
+    dateLabel: p.deadline ? 'До ' + formatTime(p.deadline) : p.period || 'Срок не указан',
+  }
+}
+const order: Status[] = ['open', 'upcoming', 'unknown', 'closed', 'stale', 'archived']
+export function CatalogProvider({ children }: { children: ReactNode }) {
+  const [data, setData] = useState<CatalogState | null>(null),
+    [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let active = true,
+      pending = false,
+      stamp = 0
+    async function read() {
+      if (pending || (document.hidden && stamp)) return
+      pending = true
+      try {
+        const response = await fetch('/api/catalog', {
+          cache: 'no-store',
+          signal: AbortSignal.timeout(20000),
+        })
+        if (!response.ok) throw Error()
+        const { items, feeds, regions, runs } = (await response.json()) as Omit<
+          CatalogState,
+          'programs'
+        > & { items: RecordData[] }
+        const names = new Map(feeds.map((f) => [f.id, f]))
+        const programs = items.map((p) => convert(p, names.get(p.source)!))
+        programs.sort(
+          (a, b) =>
+            order.indexOf(a.status) - order.indexOf(b.status) ||
+            Number(a.secondary) - Number(b.secondary) ||
+            (a.deadline || 'z').localeCompare(b.deadline || 'z') ||
+            Number(!!b.max) - Number(!!a.max) ||
+            a.title.length - b.title.length,
+        )
+        if (active) {
+          setData({
+            programs,
+            feeds,
+            regions: regions.sort((a, b) => a.name.localeCompare(b.name, 'ru')),
+            runs,
+          })
+          setFailed(false)
+        }
+        stamp = Date.now()
+      } catch {
+        if (active) setFailed(true)
+      } finally {
+        pending = false
+      }
+    }
+    void read()
+    const refresh = () => {
+      if (Date.now() - stamp > 45000) void read()
+    }
+    const timer = setInterval(refresh, 60000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      active = false
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+  if (!data)
+    return (
+      <main className="session-splash">
+        <strong>Grantbrain</strong>
+        {failed ? (
+          <>
+            <p>Не удалось загрузить реестр.</p>
+            <button onClick={() => location.reload()} className="primary">
+              Повторить
+            </button>
+          </>
+        ) : (
+          <p>Загружаем программы…</p>
+        )}
+      </main>
+    )
+  return (
+    <CatalogContext.Provider value={data}>
+      {failed && <div className="session-warning">Обновление не удалось. Сведения могут устареть.</div>}
+      {children}
+    </CatalogContext.Provider>
+  )
+}
+export function useCatalog() {
+  const value = useContext(CatalogContext)
+  if (!value) throw Error('CatalogProvider missing')
+  return value
+}
