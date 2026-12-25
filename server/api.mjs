@@ -1,7 +1,9 @@
 import { snapshot } from './registry.mjs'
 import { change, state, transaction, userFor } from './database.mjs'
 import { issueVerification } from './oauth.mjs'
-import { isAdmin, publicCatalog } from './admin.mjs'
+import { isAdmin, isDashboardAdmin, publicCatalog } from './admin.mjs'
+import { addActivity, dashboard, dashboardUsers } from './admin-dashboard.mjs'
+import { mailConfigured } from './mail.mjs'
 import {
   check,
   emailAddress,
@@ -39,7 +41,7 @@ async function readBody(req) {
 }
 
 // Must run in the caller's transaction. Password changes revoke all other access.
-function replacePassword(db, res, id, hash, token) {
+function replacePassword(db, res, id, hash, token, verifiedSessionAt = null) {
   db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hash, id)
   db.prepare('DELETE FROM sessions WHERE user_id=?').run(id)
   db.prepare('DELETE FROM recovery_codes WHERE user_id=?').run(id)
@@ -48,8 +50,8 @@ function replacePassword(db, res, id, hash, token) {
     'Пароль изменён. Другие сеансы завершены. При необходимости создайте новый код восстановления.',
     '/account',
   )
-  setSession(db, res, id, token)
-  return state(db, id)
+  setSession(db, res, id, token, verifiedSessionAt)
+  return state(db, id, verifiedSessionAt)
 }
 
 export function api(db) {
@@ -67,7 +69,21 @@ export function api(db) {
         throw error
       }
     }
-    if (req.method === 'GET' && path === '/session') return state(db, userFor(db, token)?.id)
+    if (req.method === 'GET' && path === '/session') {
+      const user = userFor(db, token)
+      return state(db, user?.id, user?.session_verified_at)
+    }
+    if (path === '/admin/dashboard' || path === '/admin/users') {
+      check(req.method === 'GET', 'Метод не поддерживается.', 405)
+      return transaction(db, () => {
+        const user = userFor(db, token)
+        check(user, 'Войдите в аккаунт, чтобы продолжить.', 401)
+        check(isDashboardAdmin(user), 'Для доступа к админке подтвердите вход.', 403)
+        const separator = req.url.indexOf('?')
+        const query = new URLSearchParams(separator < 0 ? '' : req.url.slice(separator + 1))
+        return path === '/admin/dashboard' ? dashboard(db, query) : dashboardUsers(db, query)
+      }, { readOnly: true })
+    }
     check(req.method === 'POST', 'Метод не поддерживается.', 405)
     check(
       (req.headers.origin === 'http://' + req.headers.host ||
@@ -84,6 +100,18 @@ export function api(db) {
       const email = emailAddress(body.email)
       limit('email:' + ip + ':' + email, 12)
       if (path === '/verify/resend') {
+        if (body.dashboard === true) {
+          check(user, 'Войдите в аккаунт, чтобы продолжить.', 401)
+          check(isAdmin(user) && user.email === email, 'Доступ к админке ограничен.', 403)
+          check(mailConfigured(), 'Отправка писем не настроена. Войдите через Яндекс ID.', 503)
+          try {
+            await issueVerification(db, req, user.id, email, { dashboard: true })
+          } catch (e) {
+            console.error('Dashboard verification mail', e.code ?? e.name)
+            check(false, 'Не удалось отправить письмо подтверждения. Повторите попытку.', 503)
+          }
+          return state(db, user.id, user.session_verified_at)
+        }
         const account = db.prepare('SELECT id,email_verified FROM users WHERE email=?').get(email)
         if (account && !account.email_verified) {
           try {
@@ -166,6 +194,7 @@ export function api(db) {
           'Пароль изменился. Войдите заново.',
           401,
         )
+        addActivity(db, account.id, 'login')
         setSession(db, res, account.id, token)
         return state(db, account.id)
       })
@@ -188,19 +217,19 @@ export function api(db) {
             `INSERT INTO recovery_codes(user_id,code_digest,issued_at) VALUES(?,?,?)
             ON CONFLICT(user_id) DO UPDATE SET code_digest=excluded.code_digest,issued_at=excluded.issued_at`,
           ).run(user.id, hash, Date.now())
-          return { ...state(db, user.id), recoveryCode: code }
+          return { ...state(db, user.id, user.session_verified_at), recoveryCode: code }
         })
       }
       check(body.password !== body.currentPassword, 'Придумайте новый пароль.')
       const hash = await hashPassword(body.password)
       return transaction(db, () => {
         check(userFor(db, token)?.id === user.id, 'Войдите в аккаунт заново.', 401)
-        return replacePassword(db, res, user.id, hash, token)
+        return replacePassword(db, res, user.id, hash, token, user.session_verified_at)
       })
     }
     return transaction(db, () => {
       change(db, user.id, path, body)
-      return state(db, user.id)
+      return state(db, user.id, user.session_verified_at)
     })
   }
 }

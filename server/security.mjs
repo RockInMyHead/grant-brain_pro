@@ -74,14 +74,15 @@ export function getToken(req) {
   const value = /(?:^|;\s*)gb_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')
   return value ? digest(value[1]) : ''
 }
-export function setSession(db, res, id, previous) {
+export function setSession(db, res, id, previous, verifiedAt = null) {
   db.prepare('DELETE FROM sessions WHERE token_digest=? OR expires_at<=?').run(previous, Date.now())
   const token = id ? randomBytes(32).toString('hex') : ''
   if (id)
-    db.prepare('INSERT INTO sessions(token_digest,user_id,expires_at) VALUES(?,?,?)').run(
+    db.prepare('INSERT INTO sessions(token_digest,user_id,expires_at,admin_verified_at) VALUES(?,?,?,?)').run(
       digest(token),
       id,
       Date.now() + lifetime * 1000,
+      verifiedAt,
     )
   const secure = process.env.COOKIE_SECURE === '1' ? '; Secure' : ''
   appendCookie(

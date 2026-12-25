@@ -7,7 +7,7 @@
     "dev": "npm run build && npm start",
     "build": "tsc --noEmit && vite build && node scripts/licenses.mjs && node scripts/agent-build.mjs",
     "preview": "npm start",
-    "test": "npm run build && node --test scripts/api.test.mjs scripts/registry.test.mjs scripts/public-pages.test.mjs && node scripts/check.mjs",
+    "test": "npm run build && node --test scripts/api.test.mjs scripts/admin.test.mjs scripts/registry.test.mjs scripts/public-pages.test.mjs && node scripts/check.mjs",
     "start": "node server/index.mjs",
     "agent": "node agent/run.mjs",
     "agent:due": "node agent/run.mjs --due",

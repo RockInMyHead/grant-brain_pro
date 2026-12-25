@@ -18,6 +18,7 @@ import { loginRoute } from './session'
 import { Catalog, catalogHeading } from './Catalog'
 import { About } from './About'
 import { Home } from './Home'
+import { Admin, AdminAccess, AdminVerification } from './Admin'
 import { ProgramDetail, Applications, Apply } from './Programs'
 import { isPublicRoute, navigate, readRoute, routeHref } from './routes'
 
@@ -189,6 +190,7 @@ function Header({ path, savedOnly }: { path: string; savedOnly: boolean }) {
               <Icon name="bookmark" />
               Избранное ({saved.length})
             </a>
+            {user.admin && <a href="#/admin"><Icon name="tune" />Админка</a>}
             {booking && (
               <a href="#/confirmation">
                 <Icon name="videocam" />
@@ -253,9 +255,8 @@ function Redirect({ to }: { to: string }) {
 }
 
 function App() {
-  const { programs, regions } = useCatalog()
   const [route, setRoute] = useState(readRoute)
-  const { user, refresh } = useSession()
+  const { user } = useSession()
   useEffect(() => {
     const handle = () => {
       const next = readRoute()
@@ -272,6 +273,23 @@ function App() {
       removeEventListener('popstate', handle)
     }
   }, [])
+  const isAdminRoute = route.split('?', 1)[0] === '/admin'
+  useEffect(() => {
+    if (!isAdminRoute) return
+    document.title = 'Панель администратора — Grantbrain'
+    window.scrollTo(0, 0)
+  }, [isAdminRoute])
+  if (isAdminRoute) {
+    if (!user) return <Redirect to={loginRoute(route).slice(1)} />
+    if (!user.admin) return <AdminAccess />
+    return user.dashboardAdmin ? <Admin /> : <AdminVerification />
+  }
+  return <CatalogProvider><Site route={route} /></CatalogProvider>
+}
+
+function Site({ route }: { route: string }) {
+  const { programs, regions } = useCatalog()
+  const { user, refresh } = useSession()
   const queryStart = route.indexOf('?')
   const path = queryStart === -1 ? route : route.slice(0, queryStart)
   const params = queryStart === -1 ? '' : route.slice(queryStart + 1)
@@ -283,7 +301,7 @@ function App() {
     savedOnly || applying || ['/account', '/applications', '/booking', '/confirmation'].includes(path)
   const destination = query.get('next') || '/account'
   const next =
-    /^\/(account|applications|booking|confirmation|catalog|about|sources|apply\/[a-z0-9-]+|program\/[a-z0-9-]+)?(\?[^#]*)?$/.test(
+    /^\/(account|applications|booking|confirmation|catalog|about|sources|admin|apply\/[a-z0-9-]+|program\/[a-z0-9-]+)?(\?[^#]*)?$/.test(
       destination,
     )
       ? destination
@@ -368,8 +386,6 @@ function App() {
 
 createRoot(document.getElementById('root')!).render(
   <SessionProvider>
-    <CatalogProvider>
-      <App />
-    </CatalogProvider>
+    <App />
   </SessionProvider>,
 )

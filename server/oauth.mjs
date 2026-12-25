@@ -8,6 +8,7 @@ import {
   sendVerificationEmail,
 } from './mail.mjs'
 import { transaction } from './database.mjs'
+import { addActivity } from './admin-dashboard.mjs'
 
 const STATE_COOKIE = 'gb_oauth'
 
@@ -82,42 +83,50 @@ async function yandexProfile(code, redirectUri) {
 }
 
 function upsertYandexUser(db, profile) {
-  const byYandex = db.prepare('SELECT id FROM users WHERE yandex_id=?').get(profile.id)
+  const byYandex = db.prepare('SELECT id,email FROM users WHERE yandex_id=?').get(profile.id)
   if (byYandex) {
-    db.prepare('UPDATE users SET email_verified=1 WHERE id=?').run(byYandex.id)
-    return byYandex.id
+    const verifiedAt = byYandex.email === profile.email ? Date.now() : null
+    db.prepare('UPDATE users SET email_verified=1,admin_verified_at=COALESCE(?,admin_verified_at) WHERE id=?')
+      .run(verifiedAt, byYandex.id)
+    return { id: byYandex.id, verifiedAt }
   }
+  const verifiedAt = Date.now()
   const byEmail = db.prepare('SELECT id FROM users WHERE email=?').get(profile.email)
   if (byEmail) {
-    db.prepare('UPDATE users SET yandex_id=?, email_verified=1 WHERE id=?').run(profile.id, byEmail.id)
-    return byEmail.id
+    db.prepare('UPDATE users SET yandex_id=?,email_verified=1,admin_verified_at=? WHERE id=?')
+      .run(profile.id, verifiedAt, byEmail.id)
+    return { id: byEmail.id, verifiedAt }
   }
   const created = db
     .prepare(
-      'INSERT INTO users(name,email,password_hash,email_verified,yandex_id) VALUES(?,?,?,?,?)',
+      'INSERT INTO users(name,email,password_hash,email_verified,yandex_id,admin_verified_at) VALUES(?,?,?,?,?,?)',
     )
-    .run(profile.name, profile.email, 'oauth:' + randomBytes(32).toString('hex'), 1, profile.id)
-  return created.lastInsertRowid
+    .run(profile.name, profile.email, 'oauth:' + randomBytes(32).toString('hex'), 1, profile.id, verifiedAt)
+  return { id: created.lastInsertRowid, verifiedAt }
 }
 
 export async function handleAuthGet(db, req, res, path) {
   const url = new URL(req.url, 'http://' + req.headers.host)
   if (path === '/api/verify') {
     const hash = emailTokenHash(url.searchParams.get('token') || '')
-    const row = hash
-      ? db
-          .prepare(
-            'SELECT user_id FROM email_tokens WHERE token_digest=? AND purpose=? AND expires_at>?',
-          )
-          .get(hash, 'verify', Date.now())
-      : null
-    if (!row) return failRedirect(res, 'verify')
-    transaction(db, () => {
-      db.prepare('UPDATE users SET email_verified=1 WHERE id=?').run(row.user_id)
+    const result = transaction(db, () => {
+      const row = hash
+        ? db
+            .prepare(
+              'SELECT user_id,dashboard_requested FROM email_tokens WHERE token_digest=? AND purpose=? AND expires_at>?',
+            )
+            .get(hash, 'verify', Date.now())
+        : null
+      if (!row) return null
+      const now = Date.now()
+      db.prepare('UPDATE users SET email_verified=1,admin_verified_at=? WHERE id=?').run(now, row.user_id)
       db.prepare('DELETE FROM email_tokens WHERE user_id=? AND purpose=?').run(row.user_id, 'verify')
+      addActivity(db, row.user_id, 'verify')
+      setSession(db, res, row.user_id, getToken(req), now)
+      return row
     })
-    setSession(db, res, row.user_id, getToken(req))
-    return redirect(res, '/#/account')
+    if (!result) return failRedirect(res, 'verify')
+    return redirect(res, result.dashboard_requested ? '/#/admin' : '/#/account')
   }
 
   if (path === '/api/auth/yandex') {
@@ -144,11 +153,14 @@ export async function handleAuthGet(db, req, res, path) {
       const code = url.searchParams.get('code')
       check(code, 'Яндекс не подтвердил вход.', 401)
       const profile = await yandexProfile(code, publicOrigin(req) + '/api/auth/yandex/callback')
-      const id = transaction(db, () => upsertYandexUser(db, profile))
+      transaction(db, () => {
+        const { id, verifiedAt } = upsertYandexUser(db, profile)
+        addActivity(db, id, 'login')
+        setSession(db, res, id, getToken(req), verifiedAt)
+      })
       setOauthCookie(res, '', 0)
-      setSession(db, res, id, getToken(req))
       const next = decodeURIComponent(nextRaw || '/account')
-      const safe = /^\/(account|applications|booking|confirmation|catalog|sources)(\?[^#]*)?$/.test(next)
+      const safe = /^\/(account|applications|booking|confirmation|catalog|sources|admin)(\?[^#]*)?$/.test(next)
         ? next
         : '/account'
       return redirect(res, '/#' + safe)
@@ -163,12 +175,14 @@ export async function handleAuthGet(db, req, res, path) {
   throw new HttpError('Раздел не найден.', 404)
 }
 
-export async function issueVerification(db, req, userId, email) {
+export async function issueVerification(db, req, userId, email, { dashboard = false } = {}) {
   const { token, hash } = createEmailToken()
-  db.prepare('DELETE FROM email_tokens WHERE user_id=? AND purpose=?').run(userId, 'verify')
-  db.prepare(
-    'INSERT INTO email_tokens(token_digest,user_id,purpose,expires_at) VALUES(?,?,?,?)',
-  ).run(hash, userId, 'verify', Date.now() + 24 * 60 * 60 * 1000)
+  transaction(db, () => {
+    db.prepare('DELETE FROM email_tokens WHERE user_id=? AND purpose=?').run(userId, 'verify')
+    db.prepare(
+      'INSERT INTO email_tokens(token_digest,user_id,purpose,expires_at,dashboard_requested) VALUES(?,?,?,?,?)',
+    ).run(hash, userId, 'verify', Date.now() + 24 * 60 * 60 * 1000, Number(dashboard))
+  })
   if (!mailConfigured()) {
     db.prepare('UPDATE users SET email_verified=1 WHERE id=?').run(userId)
     return { sent: false, autoVerified: true }

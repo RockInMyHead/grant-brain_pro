@@ -3,10 +3,11 @@ import { DatabaseSync } from 'node:sqlite'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { check, field } from './security.mjs'
-import { isAdmin } from './admin.mjs'
+import { isAdmin, isDashboardAdmin } from './admin.mjs'
+import { addActivity, registerDashboardSearch } from './admin-dashboard.mjs'
 
-export function transaction(db, fn) {
-  db.exec('BEGIN IMMEDIATE')
+export function transaction(db, fn, { readOnly = false } = {}) {
+  db.exec(readOnly ? 'BEGIN' : 'BEGIN IMMEDIATE')
   try {
     const result = fn()
     db.exec('COMMIT')
@@ -40,19 +41,26 @@ export function connect(filename) {
     db.exec('PRAGMA foreign_keys=ON')
   }
   db.exec(readFileSync(new URL('schema.sql', import.meta.url), 'utf8'))
-  const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name)
-  if (!userCols.includes('email_verified')) {
-    db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0')
-    db.exec('UPDATE users SET email_verified=1')
-  }
-  if (!userCols.includes('yandex_id')) db.exec('ALTER TABLE users ADD COLUMN yandex_id TEXT')
-  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_yandex_id ON users(yandex_id) WHERE yandex_id IS NOT NULL')
-  db.exec(`CREATE TABLE IF NOT EXISTS email_tokens (
-    token_digest TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    purpose TEXT NOT NULL CHECK(purpose IN ('verify')),
-    expires_at INTEGER NOT NULL
-  ) STRICT`)
+  transaction(db, () => {
+    const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name)
+    if (!userCols.includes('email_verified')) {
+      db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0')
+      db.exec('UPDATE users SET email_verified=1')
+    }
+    if (!userCols.includes('yandex_id')) db.exec('ALTER TABLE users ADD COLUMN yandex_id TEXT')
+    if (!userCols.includes('admin_verified_at')) {
+      db.exec('ALTER TABLE users ADD COLUMN admin_verified_at INTEGER')
+    }
+    if (!db.prepare('PRAGMA table_info(sessions)').all().some((c) => c.name === 'admin_verified_at')) {
+      db.exec('ALTER TABLE sessions ADD COLUMN admin_verified_at INTEGER')
+    }
+    if (!db.prepare('PRAGMA table_info(email_tokens)').all().some((c) => c.name === 'dashboard_requested')) {
+      db.exec('ALTER TABLE email_tokens ADD COLUMN dashboard_requested INTEGER NOT NULL DEFAULT 0')
+    }
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_yandex_id ON users(yandex_id) WHERE yandex_id IS NOT NULL')
+    db.exec('PRAGMA user_version=3')
+  })
+  registerDashboardSearch(db)
   openRegistry().close()
   db.prepare('ATTACH DATABASE ? AS registry').run(registryPath)
   db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now())
@@ -62,23 +70,33 @@ export function connect(filename) {
 export function userFor(db, token) {
   return db
     .prepare(
-      `SELECT u.id,u.name,u.company,u.region,u.email
+      `SELECT u.id,u.name,u.company,u.region,u.email,u.email_verified,u.admin_verified_at,
+      s.admin_verified_at AS session_verified_at
     FROM sessions s JOIN users u ON s.user_id=u.id WHERE s.token_digest=? AND s.expires_at>?`,
     )
     .get(token, Date.now())
 }
 
-export function state(db, id) {
+export function state(db, id, verifiedSessionAt = null) {
   if (!id) return { user: null, saved: [], applications: [], booking: null, busySlots: [], notices: [] }
   const rows = (sql) => db.prepare(sql).all(id)
   const user = db
     .prepare(
-      `SELECT u.id,u.email,u.name,u.company,u.region,r.issued_at AS recoveryIssuedAt
+      `SELECT u.id,u.email,u.name,u.company,u.region,u.email_verified,u.admin_verified_at,r.issued_at AS recoveryIssuedAt
       FROM users u LEFT JOIN recovery_codes r ON r.user_id=u.id WHERE u.id=?`,
     )
     .get(id)
+  let publicUser = null
+  if (user) {
+    const { email_verified, admin_verified_at, ...profile } = user
+    publicUser = {
+      ...profile,
+      admin: isAdmin(profile),
+      dashboardAdmin: isDashboardAdmin({ ...profile, email_verified, admin_verified_at, session_verified_at: verifiedSessionAt }),
+    }
+  }
   return {
-    user: user ? { ...user, admin: isAdmin(user) } : null,
+    user: publicUser,
     saved: rows('SELECT program_id FROM favorites WHERE user_id=?').map((row) => row.program_id),
     booking: db.prepare('SELECT day,time FROM bookings WHERE user_id=?').get(id) ?? null,
     busySlots: rows('SELECT day,time FROM bookings WHERE user_id<>?'),
@@ -131,11 +149,12 @@ export function change(db, id, route, body) {
     case '/favorites': {
       const p = findProgram()
       check(typeof body.saved === 'boolean', 'Укажите действие с закладкой.')
-      db.prepare(
+      const result = db.prepare(
         body.saved
           ? 'INSERT OR IGNORE INTO favorites(user_id,program_id) VALUES(?,?)'
           : 'DELETE FROM favorites WHERE user_id=? AND program_id=?',
       ).run(id, p.id)
+      if (result.changes) addActivity(db, id, body.saved ? 'favorite_added' : 'favorite_removed')
       break
     }
     case '/applications': {
@@ -165,6 +184,7 @@ export function change(db, id, route, body) {
         )
         .run(id, p.id, title, description, amount, status, new Date().toISOString())
       check(result.changes, 'Для редактирования верните заявку в черновики.', 409)
+      addActivity(db, id, review ? 'application_ready' : 'application_saved')
       if (review)
         notice(
           'Заявка «' + title + '» подготовлена. Подайте её на сайте организатора.',
@@ -186,6 +206,7 @@ export function change(db, id, route, body) {
             .prepare("DELETE FROM applications WHERE user_id=? AND program_id=? AND status='draft'")
             .run(id, p.id)
       check(result.changes, 'Заявка не найдена или её статус изменился. Обновите страницу.', 409)
+      addActivity(db, id, withdraw ? 'application_saved' : 'application_removed')
       if (withdraw)
         notice('Заявка по программе «' + p.title + '» возвращена в черновики.', '/applications')
       break

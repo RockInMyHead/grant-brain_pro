@@ -28,6 +28,7 @@ type State = {
     region: string
     recoveryIssuedAt: number | null
     admin?: boolean
+    dashboardAdmin?: boolean
   } | null
   pendingVerification?: string | null
   saved: string[]
