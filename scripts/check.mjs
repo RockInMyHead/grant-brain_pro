@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { fixture } from './fixture.mjs'
 
+const adminEmail = 'alex@example.test'
+process.env.ADMIN_EMAILS = adminEmail
 const app = await fixture()
 let browser
 const errors = []
@@ -54,9 +56,11 @@ try {
       await f.locator('[name="' + name + '"]').fill(value)
     await f.locator('button[type="submit"]').click()
   }
-  const email = 'alex@example.test',
+  const email = adminEmail,
     password = randomUUID(),
     replacement = randomUUID()
+  await go('sources', '.catalog')
+  assert.equal(await $('.sources-page').count(), 0)
   await go('', '.pick-card')
   const picks = await $('.pick-card').evaluateAll((cards) =>
     cards.map((card) => card.querySelector('a[href^="#/program/"]')?.getAttribute('href')),
@@ -121,7 +125,7 @@ try {
   )
   assert(accelerators.length)
   for (const href of accelerators) assert.equal(lookup(href).type, 'Акселератор')
-  await go('sources', '.catalog')
+  await go('sources', '.sources-page')
   const sample = items.find(
     (p) => p.source === 'gisp-index' && p.region && p.region !== 'Вся Россия' && canStart(p),
   )
@@ -148,7 +152,7 @@ try {
       ['apply/' + first.id, '[name=withdraw]'],
       ['apply/' + other.id, '[name=save]'],
       ['catalog', '.catalog-row'],
-      ['sources', '.catalog'],
+      ['sources', '.sources-page'],
       ...featured.map(({ id }) => ['program/' + id, '[data-program="' + id + '"]']),
       ['', '.pick-card'],
     ]) {

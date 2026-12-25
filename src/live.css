@@ -386,3 +386,15 @@
     gap: 16px;
   }
 }
+
+.coverage-grid a > span {
+  min-width: 0;
+}
+
+.coverage-grid a small {
+  display: block;
+  color: #57677f;
+  font-size: 12px;
+  line-height: 1.4;
+  margin-top: 4px;
+}

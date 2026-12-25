@@ -1,11 +1,47 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { lookup } from 'node:dns'
+import { BlockList } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseEnv } from 'node:util'
-import { ProxyAgent, Socks5ProxyAgent, robots } from './compiled.mjs'
+import { Agent, ProxyAgent, Socks5ProxyAgent, robots } from './compiled.mjs'
 
 export const sha = (value) => createHash('sha256').update(value).digest('hex')
 const bot = 'GrantbrainBot'
+const privateNetworks = new BlockList()
+for (const [address, prefix] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 3],
+])
+  privateNetworks.addSubnet(address, prefix)
+
+function publicOperatorDispatcher() {
+  return new Agent({
+    connect: {
+      lookup(host, options, done) {
+        // Resolve at connect time and hand only public IPv4 addresses to the socket.
+        lookup(host, { family: 4, all: true }, (error, answers) => {
+          if (error) return done(error)
+          const publicAnswers = answers.filter(({ address }) => !privateNetworks.check(address))
+          if (!publicAnswers.length) return done(Error('Нет публичного адреса оператора'))
+          if (options.all) return done(null, publicAnswers)
+          done(null, publicAnswers[0].address, 4)
+        })
+      },
+    },
+  })
+}
 function gispProxy() {
   const local = readFileSync(new URL('../data/gisp-proxy.env', import.meta.url), {
     encoding: 'utf8',
@@ -15,6 +51,7 @@ function gispProxy() {
 }
 
 function dispatcherFor(source) {
+  if (source.directoryOperator) return publicOperatorDispatcher()
   if (source.id !== 'gisp-official') return
   let configured = process.env.GRANTBRAIN_GISP_PROXY_URL
   if (!configured) {
@@ -46,6 +83,7 @@ function dispatcherFor(source) {
 
 export function transport(source, requests) {
   const dispatcher = dispatcherFor(source)
+  const proxied = !!dispatcher && !source.directoryOperator
   const hosts = [new URL(source.url).hostname, ...(source.hosts ?? [])].map((h) =>
     h.replace(/^www\./, ''),
   )
@@ -85,8 +123,9 @@ export function transport(source, requests) {
     const prev = pending.get(url.hostname) || Date.now() - wait
     const next = Math.max(Date.now(), prev + wait)
     pending.set(url.hostname, next)
-    await delay(next - Date.now())
-    const log = { url: url.href, at: new Date().toISOString(), ...(dispatcher && { via: 'proxy' }) }
+    const waitMs = next - Date.now()
+    if (waitMs > 0) await delay(waitMs)
+    const log = { url: url.href, at: new Date().toISOString(), ...(proxied && { via: 'proxy' }) }
     requests.push(log)
     try {
       const response = await fetch(url, {
@@ -95,7 +134,7 @@ export function transport(source, requests) {
           Accept: 'text/html,text/plain,application/json,application/xhtml+xml;q=0.9',
         },
         redirect: 'manual',
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(source.directoryOperator ? 9000 : 20000),
         dispatcher,
       })
       log.status = response.status
@@ -119,9 +158,7 @@ export function transport(source, requests) {
       }
       if (!response.ok) {
         await response.body?.cancel()
-        throw Error(
-          'HTTP ' + response.status + ' · ' + url.host + (dispatcher ? ' · через прокси' : ''),
-        )
+        throw Error('HTTP ' + response.status + ' · ' + url.host + (proxied ? ' · через прокси' : ''))
       }
       const chunks = []
       let total = 0
@@ -133,12 +170,18 @@ export function transport(source, requests) {
       const buf = Buffer.concat(chunks)
       log.bytes = total
       log.sha256 = sha(buf)
-      const body = buf.toString('utf8')
+      const encoding = /charset\s*=\s*["']?windows-1251/i.test(
+        (response.headers.get('content-type') || '') + ' ' + buf.subarray(0, 4096).toString('latin1'),
+      )
+        ? 'windows-1251'
+        : 'utf-8'
+      const body = new TextDecoder(encoding).decode(buf)
       if (policy && /^\s*(<!doctype|<html)/i.test(body)) throw Error('Вместо robots.txt получен HTML')
       return body
     } catch (e) {
       log.error = e.cause?.code ?? (e.name === 'TimeoutError' ? 'Тайм-аут ' + url.host : e.message)
       if (
+        !source.directoryOperator &&
         !attempt &&
         (e.name === 'TimeoutError' || e.cause?.code || [502, 503, 504].includes(log.status))
       ) {

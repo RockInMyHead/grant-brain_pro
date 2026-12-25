@@ -27,6 +27,9 @@ export function report(db, out) {
   const now = Date.now()
   const feeds = db.prepare('SELECT * FROM feeds ORDER BY id').all()
   const regions = db.prepare('SELECT * FROM coverage ORDER BY name').all()
+  const operators = db
+    .prepare('SELECT * FROM regional_operators WHERE active=1 ORDER BY region,name')
+    .all()
   const rows = db
     .prepare(
       'SELECT m.*,f.name,f.secondary,f.url AS feed_url FROM measures m JOIN feeds f ON f.id=m.source ORDER BY m.id',
@@ -135,6 +138,16 @@ export function report(db, out) {
       (item) => item.max !== null || item.details?.stages.some((stage) => stage.amount),
     ).length,
     officialDetails: [...published.values()].filter((item) => item.details).length,
+    operatorSites: new Set(operators.map((item) => item.url)).size,
+    regionsWithOperators: new Set(operators.map((item) => item.region)).size,
+    regionsWithCheckedSites: new Set(
+      operators.filter((item) => item.checked).map((item) => item.region),
+    ).size,
+    regionsWithReachableSites: new Set(
+      operators
+        .filter((item) => item.result === 'ok' || item.result === 'partial')
+        .map((item) => item.region),
+    ).size,
     secondary: rows.filter((r) => r.secondary && published.has(r.id)).length,
     feeds: feeds.map((f) => ({
       id: f.id,
@@ -153,6 +166,32 @@ export function report(db, out) {
   if (out) {
     mkdirSync(out, { recursive: true })
     csv(join(out, 'programs.csv'), all)
+    csv(join(out, 'regional-operators.csv'), [
+      [
+        'Регион',
+        'Оператор',
+        'Сайт',
+        'Тип',
+        'Источник адреса',
+        'Проверено UTC',
+        'Результат',
+        'Страниц получено',
+        'Мер сопоставлено',
+        'Ошибка',
+      ],
+      ...operators.map((o) => [
+        o.region,
+        o.name,
+        o.url,
+        o.kind,
+        o.source_url,
+        o.checked,
+        o.result,
+        o.pages,
+        o.matched,
+        o.message,
+      ]),
+    ])
     csv(join(out, 'regions.csv'), [
       ['Регион', 'Местных мер', 'Проверено UTC', 'Источник', 'Сбой'],
       ...regions.map((r) => [r.name, r.count, r.checked, r.url, r.error]),

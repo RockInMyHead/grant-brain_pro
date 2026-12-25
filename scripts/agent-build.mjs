@@ -7,7 +7,7 @@ const source =
   modules.map((f, i) => 'import adapter' + i + ' from "./sources/' + f + '"').join('\n') +
   '\nexport const sources=[' +
   modules.map((_, i) => 'adapter' + i).join(',') +
-  ']\nexport {default as robots} from "robots-parser"\nexport {ProxyAgent, Socks5ProxyAgent} from "undici"'
+  ']\nexport {default as robots} from "robots-parser"\nexport {Agent, ProxyAgent, Socks5ProxyAgent} from "undici"'
 await build({
   stdin: { contents: source, resolveDir: process.cwd() + '/agent', sourcefile: 'adapters.mjs' },
   bundle: true,

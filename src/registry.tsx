@@ -71,7 +71,16 @@ type Feed = {
   asOf: string | null
   total: number
 }
-type Region = { name: string; count: number | null; checked: string; url: string; error: string | null }
+type Region = {
+  name: string
+  count: number | null
+  checked: string
+  url: string
+  error: string | null
+  operators: number
+  operatorsChecked: number
+  operatorsReachable: number
+}
 type Run = {
   id: number
   source: string

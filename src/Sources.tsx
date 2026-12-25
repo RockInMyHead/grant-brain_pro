@@ -17,6 +17,9 @@ export function Sources() {
   const indexed = programs.filter((p) => p.secondary && p.status !== 'archived')
   const supplemented = indexed.filter((p) => p.details).length
   const officialDetails = programs.filter((p) => p.details && p.status !== 'archived').length
+  const regionsWithOperators = regions.filter((r) => r.operators).length
+  const regionsChecked = regions.filter((r) => r.operatorsChecked).length
+  const regionsReachable = regions.filter((r) => r.operatorsReachable).length
   return (
     <main className="container sources-page">
       <a href="#/catalog" className="program-back">
@@ -87,9 +90,9 @@ export function Sources() {
       <section>
         <h2>Регионы России</h2>
         <p>
-          Числа показывают, сколько местных мер найдено на страницах «Стыковки». Федеральные меры
-          учитываются отдельно. Условия участия и сроки по ссылкам на ГИСП требуют сверки с
-          организатором.
+          Адреса региональных операторов найдены для {regionsWithOperators} из {regions.length || '—'}{' '}
+          регионов. Сайты проверены в {regionsChecked}, хотя бы один сайт ответил в {regionsReachable}.
+          Счётчик рядом с регионом показывает местные меры из индекса.
         </p>
         <label className="coverage-search">
           <Icon name="search" />
@@ -108,7 +111,14 @@ export function Sources() {
               href={'#/catalog?region=' + encodeURIComponent(r.name)}
               title={r.error || 'Проверено ' + formatTime(r.checked)}
             >
-              <span>{r.name}</span>
+              <span>
+                {r.name}
+                <small>
+                  {r.operators
+                    ? 'Сайты: ' + r.operatorsChecked + ' из ' + r.operators + ' проверено'
+                    : 'Адреса операторов пока уточняются'}
+                </small>
+              </span>
               <b>{r.error ? 'Сбой' : r.count}</b>
             </a>
           ))}

@@ -40,6 +40,14 @@ export function openRegistry(filename = registryPath) {
       source TEXT NOT NULL REFERENCES feeds(id), url TEXT NOT NULL,
       checked TEXT NOT NULL, error TEXT, PRIMARY KEY(source,url)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS regional_operators(
+      id TEXT PRIMARY KEY,name TEXT NOT NULL,alias TEXT NOT NULL,region TEXT NOT NULL,
+      url TEXT NOT NULL,kind TEXT NOT NULL,listed TEXT NOT NULL,
+      source_url TEXT,
+      checked TEXT,result TEXT,message TEXT,pages INTEGER NOT NULL DEFAULT 0,
+      matched INTEGER NOT NULL DEFAULT 0,active INTEGER NOT NULL DEFAULT 1
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS regional_operators_queue ON regional_operators(active,region,checked);
     CREATE TABLE IF NOT EXISTS versions(
       id INTEGER PRIMARY KEY,measure TEXT NOT NULL REFERENCES measures(id),
       run_id INTEGER NOT NULL REFERENCES runs(id),event TEXT NOT NULL,at TEXT NOT NULL,
@@ -48,6 +56,14 @@ export function openRegistry(filename = registryPath) {
     CREATE INDEX IF NOT EXISTS versions_id ON versions(measure,id);
     CREATE TABLE IF NOT EXISTS lease(name TEXT PRIMARY KEY,owner TEXT,expires INTEGER) STRICT;
     PRAGMA user_version=1;`)
+  if (
+    !db
+      .prepare('PRAGMA table_info(regional_operators)')
+      .all()
+      .some((column) => column.name === 'source_url')
+  ) {
+    db.exec('ALTER TABLE regional_operators ADD COLUMN source_url TEXT')
+  }
   return db
 }
 const day = 86400000
@@ -100,7 +116,8 @@ function addOfficialDetails(item, candidates, now) {
   // Prefer an organiser's detailed explanation when the registry has only links.
   const sources = available.map((row) => rowData(row, now))
   const official =
-    sources.find((p) => p.authoritative && p.source !== 'gisp-official') ??
+    sources.find((p) => p.authoritative && !['gisp-official', 'regional-web'].includes(p.source)) ??
+    sources.find((p) => p.authoritative && p.source === 'regional-web') ??
     sources.find((p) => p.authoritative)
   const best = sources.find((p) => p.details?.overview && !p.authoritative) ?? official ?? sources[0]
   item.details = {
@@ -184,7 +201,15 @@ export function snapshot(db) {
       `SELECT id,name,url,secondary,checked,successful,next_due AS nextDue,result,message,as_of AS asOf,total FROM registry.feeds ORDER BY secondary,name`,
     )
     .all()
-  const regions = db.prepare('SELECT * FROM registry.coverage ORDER BY name').all()
+  const regions = db
+    .prepare(
+      `SELECT c.*,
+      (SELECT count(DISTINCT o.url) FROM registry.regional_operators o WHERE o.region=c.name AND o.active) AS operators,
+      (SELECT count(DISTINCT o.url) FROM registry.regional_operators o WHERE o.region=c.name AND o.active AND o.checked IS NOT NULL) AS operatorsChecked,
+      (SELECT count(DISTINCT o.url) FROM registry.regional_operators o WHERE o.region=c.name AND o.active AND o.result IN ('ok','partial')) AS operatorsReachable
+    FROM registry.coverage c ORDER BY c.name`,
+    )
+    .all()
   const runs = db
     .prepare(
       'SELECT id,source,started,finished,result,added,changed,seen,removed,message FROM registry.runs ORDER BY id DESC LIMIT 35',

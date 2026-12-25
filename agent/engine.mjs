@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { sha, transport } from './transport.mjs'
 import { today } from '../server/registry.mjs'
 import { sources } from './compiled.mjs'
+import { regionalSeeds } from './regional-seeds.mjs'
 const iso = () => new Date().toISOString()
 const tidy = (s, n) =>
   typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) || null : null
@@ -19,6 +20,102 @@ function dateOf(s) {
   if (!/^\d{4}-\d\d-\d\d$/.test(s) || new Date(s).toISOString().slice(0, 10) !== s)
     throw Error('Некорректная дата')
   return s
+}
+function writeRegionalDirectory(db, result, requested, checked) {
+  const csv = urlOf(result.sourceUrl)
+  if (!requested.some((q) => q.status === 200 && q.sha256 && urlOf(q.url) === csv)) {
+    throw Error('Нет подтверждённой загрузки реестра операторов')
+  }
+  const regions = new Set(
+    db
+      .prepare('SELECT name FROM coverage')
+      .all()
+      .map((row) => row.name),
+  )
+  const write =
+    db.prepare(`INSERT INTO regional_operators (id,name,alias,region,url,kind,listed,source_url)
+    VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+    name=excluded.name,alias=excluded.alias,region=excluded.region,kind=excluded.kind,listed=excluded.listed,active=1,
+    source_url=excluded.source_url,
+    checked=CASE WHEN url=excluded.url THEN checked END,result=CASE WHEN url=excluded.url THEN result END,
+    message=CASE WHEN url=excluded.url THEN message END,pages=CASE WHEN url=excluded.url THEN pages ELSE 0 END,
+    matched=CASE WHEN url=excluded.url THEN matched ELSE 0 END,url=excluded.url`)
+  for (const p of result.operators) {
+    if (!regions.has(p.region) || !p.id || !p.name) throw Error('Неполные сведения об операторе')
+    write.run(
+      String(p.id),
+      p.name,
+      p.shortName || '',
+      p.region,
+      urlOf(p.url),
+      p.kind || '',
+      checked,
+      csv,
+    )
+  }
+  if (!result.issues?.length)
+    db.prepare("UPDATE regional_operators SET active=0 WHERE listed<>? AND id NOT LIKE 'portal-%'").run(
+      checked,
+    )
+}
+
+function selectOperators(db, scheduled) {
+  const age = new Date(Date.now() - 48 * 3600000).toISOString()
+  const operators = db
+    .prepare(
+      `WITH eligible AS (
+      SELECT *,row_number() OVER (PARTITION BY region,url ORDER BY
+        CASE WHEN kind LIKE '%Микрофинансов%' THEN 0 WHEN kind LIKE '%Центр по развитию%' THEN 1 ELSE 2 END,id
+      ) AS same_site
+      FROM regional_operators WHERE active=1
+    ), ordered AS (
+      SELECT *,row_number() OVER (PARTITION BY region ORDER BY
+        CASE WHEN checked IS NULL THEN 0 ELSE 1 END, checked,
+        CASE WHEN kind LIKE '%Микрофинансов%' THEN 0 WHEN kind LIKE '%Центр по развитию%' THEN 1 ELSE 2 END,id
+      ) AS round
+      FROM eligible WHERE same_site=1 AND (checked IS NULL OR checked<?)
+    ) SELECT * FROM ordered ORDER BY round,checked,region LIMIT ?`,
+    )
+    .all(age, scheduled ? 24 : 120)
+  const aliases = db.prepare(
+    'SELECT name,alias FROM regional_operators WHERE active=1 AND url=? AND region=?',
+  )
+  return operators.map((site) => ({
+    ...site,
+    aliases: aliases.all(site.url, site.region).flatMap((row) => [row.name, row.alias]),
+  }))
+}
+
+function registerRegionalPortals(db) {
+  const write =
+    db.prepare(`INSERT INTO regional_operators (id,name,alias,region,url,kind,listed,source_url)
+    SELECT ?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM coverage WHERE name=?)
+    ON CONFLICT(id) DO UPDATE SET name=excluded.name,alias=excluded.alias,region=excluded.region,
+    kind=excluded.kind,active=1,source_url=excluded.source_url,
+    checked=CASE WHEN url=excluded.url THEN checked END,result=CASE WHEN url=excluded.url THEN result END,
+    message=CASE WHEN url=excluded.url THEN message END,pages=CASE WHEN url=excluded.url THEN pages ELSE 0 END,
+    matched=CASE WHEN url=excluded.url THEN matched ELSE 0 END,url=excluded.url`)
+  const checked = iso()
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    for (const p of regionalSeeds) {
+      write.run(
+        p.id,
+        p.name,
+        p.shortName || '',
+        p.region,
+        urlOf(p.url),
+        p.kind,
+        checked,
+        urlOf(p.evidenceUrl),
+        p.region,
+      )
+    }
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
 }
 export function normalize(value, source) {
   const title = tidy(value.title, 900)
@@ -116,7 +213,7 @@ function save(db, source, run, result, requests) {
   )
     throw Error('Индекс без даты или регионов')
   const records = new Map()
-  for (const value of result.items) {
+  for (const value of result.items ?? []) {
     try {
       const item = normalize(value, source)
       const page = source.secondary ? item.data.sourceUrl : item.data.url
@@ -129,7 +226,12 @@ function save(db, source, run, result, requests) {
       issues.push((value.url || '') + ' ' + e.message)
     }
   }
-  if (!records.size && !(source.incremental && result.attempted?.length))
+  if (
+    !records.size &&
+    !(source.incremental && result.attempted?.length) &&
+    !(source.directory && result.operators?.length) &&
+    !(source.regionalScan && result.sites?.length)
+  )
     throw Error('Нет валидных записей. ' + issues.slice(0, 2).join(' '))
   const previous = db.prepare('SELECT * FROM measures WHERE source=?').all(source.id)
   const current = previous.filter((r) => !r.archived)
@@ -206,6 +308,27 @@ function save(db, source, run, result, requests) {
       )
     }
   }
+  if (source.directory) writeRegionalDirectory(db, result, requests, checked)
+  if (source.regionalScan) {
+    const writeSite =
+      db.prepare(`UPDATE regional_operators SET checked=?,result=?,message=?,pages=?,matched=?
+      WHERE url=? AND region=?`)
+    for (const site of result.sites) {
+      const matched = [...records.values()].filter((item) =>
+        site.matches.includes(item.data.detailsFor),
+      ).length
+      writeSite.run(
+        checked,
+        site.result,
+        tidy(site.message, 350),
+        site.pages,
+        matched,
+        urlOf(site.url),
+        site.region,
+      )
+    }
+  }
+  const seen = source.directory ? result.operators.length : records.size
   const outcome = partial ? 'partial' : 'ok'
   const message = partial
     ? 'Ошибок при обработке: ' + (issues.length + regions.filter((r) => r.error).length)
@@ -215,7 +338,7 @@ function save(db, source, run, result, requests) {
   ).run(
     outcome,
     checked,
-    records.size,
+    seen,
     added,
     changed,
     removed,
@@ -236,14 +359,14 @@ function save(db, source, run, result, requests) {
       Date.now() +
         (source.incremental
           ? 300000
-          : 3600000 * (source.secondary ? (partial ? 6 : 24) : partial ? 2 : 6)),
+          : 3600000 * (source.directory || source.secondary ? (partial ? 6 : 24) : partial ? 2 : 6)),
     ).toISOString(),
     source.incremental
       ? db.prepare('SELECT count(*) AS n FROM measures WHERE source=? AND archived=0').get(source.id).n
-      : records.size,
+      : seen,
     source.id,
   )
-  return { source: source.id, outcome, seen: records.size, added, changed, removed, message }
+  return { source: source.id, outcome, seen, added, changed, removed, message }
 }
 
 export async function collect(db, options = {}) {
@@ -272,7 +395,9 @@ export async function collect(db, options = {}) {
       throw Error('Неизвестный идентификатор источника')
     const selected = sources.filter((s) => !options.only?.length || options.only.includes(s.id))
     if (!selected.length) throw Error('Нет подходящих источников')
-    for (const source of selected.sort((a, b) => Number(!!a.secondary) - Number(!!b.secondary))) {
+    const order = (source) =>
+      source.directory ? 2 : source.regionalScan ? 3 : source.secondary ? 1 : 0
+    for (const source of selected.sort((a, b) => order(a) - order(b))) {
       db.prepare(
         `INSERT INTO feeds (id,name,url,secondary) VALUES(?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET name=excluded.name,url=excluded.url,secondary=excluded.secondary`,
@@ -280,7 +405,7 @@ export async function collect(db, options = {}) {
       const feed = db.prepare('SELECT * FROM feeds WHERE id=?').get(source.id)
       if (options.due && feed.next_due && feed.next_due > iso()) continue
       const targets =
-        source.incremental || source.targetOperator
+        source.incremental || source.targetOperator || source.regionalScan
           ? db
               .prepare(
                 `SELECT m.data FROM measures m
@@ -294,7 +419,16 @@ export async function collect(db, options = {}) {
               .map((row) => JSON.parse(row.data))
               .filter((p) => !source.targetOperator || source.targetOperator.test(p.description || ''))
           : []
-      if (source.incremental && !targets.length) continue
+      if (source.regionalScan) registerRegionalPortals(db)
+      const operators = source.regionalScan ? selectOperators(db, options.due) : []
+      if ((source.incremental && !targets.length) || (source.regionalScan && !operators.length))
+        continue
+      const regions = source.directory
+        ? db
+            .prepare('SELECT name FROM coverage')
+            .all()
+            .map((row) => row.name)
+        : []
       const run = db
         .prepare("INSERT INTO runs(source,started,result) VALUES(?,?,'running')")
         .run(source.id, iso()).lastInsertRowid
@@ -307,7 +441,11 @@ export async function collect(db, options = {}) {
           .prepare('SELECT url FROM measures WHERE source=? AND archived=0')
           .all(source.id)
           .map((r) => r.url)
-        const data = await source.collect({ known, get, targets }).finally(() => get.close())
+        const getSite = (operator) =>
+          transport({ ...source, url: operator.url, directoryOperator: true }, requests)
+        const data = await source
+          .collect({ known, get, targets, regions, operators, getSite })
+          .finally(() => get.close())
         db.exec('BEGIN IMMEDIATE')
         try {
           summary = save(db, source, run, data, requests)

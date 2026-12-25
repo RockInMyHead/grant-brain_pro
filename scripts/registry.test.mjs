@@ -44,7 +44,14 @@ test('Реестр — документальные основания и точ
         )
     }
     for (const feed of sources) {
-      if (!observed.has(feed.id) && feed.incremental) {
+      if (feed.directory) {
+        assert(db.prepare('SELECT count(*) AS n FROM regional_operators WHERE active=1').get().n > 0)
+      } else if (feed.regionalScan) {
+        assert(
+          db.prepare('SELECT count(*) AS n FROM regional_operators WHERE checked IS NOT NULL').get().n >
+            0,
+        )
+      } else if (!observed.has(feed.id)) {
         const check = db.prepare('SELECT result,message FROM feeds WHERE id=?').get(feed.id)
         assert(check?.result === 'error' && check.message, feed.id)
       } else {
