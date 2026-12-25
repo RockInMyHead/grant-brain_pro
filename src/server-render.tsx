@@ -4,7 +4,7 @@ import { CatalogProvider, SessionProvider, type CatalogState } from './shared'
 import { PageHead, PageSchema, resolvePage, robotsFor } from './PublicPage'
 
 export { prepareCatalog, types as programTypes } from './registry'
-export { listedStatuses, types as categoryNames } from './Catalog'
+export { listedStatuses, pageSize, types as categoryNames } from './Catalog'
 export { indexableProgram } from './PublicPage'
 
 export function renderPage(path: string, query: URLSearchParams, data: CatalogState, origin: string) {

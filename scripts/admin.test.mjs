@@ -105,7 +105,7 @@ test('Админка проверяет доступ, считает событ�
     return data
   }
 
-  const paths = ['/admin/dashboard?days=7', '/admin/users']
+  const paths = ['/admin/dashboard?days=7', '/admin/users', '/admin/seo', '/admin/seo?progress=1']
   for (const path of paths) {
     await request(path, { status: 401 })
     await request(path, { client: { cookie: pendingCookie }, status: 403 })
@@ -119,6 +119,9 @@ test('Админка проверяет доступ, считает событ�
     await request(path, { client: member, status: 403 })
     await request(path, { client: admin, status: 403 })
   }
+  await request('/admin/seo', { status: 401, body: {} })
+  await request('/admin/seo', { client: member, status: 403, body: {} })
+  await request('/admin/seo', { client: admin, status: 403, body: {} })
   const previousSession = { cookie: admin.cookie }
   const confirmation = await fetch(origin + '/api/verify?token=' + encodeURIComponent(token), {
     redirect: 'manual', headers: { cookie: admin.cookie },
@@ -129,6 +132,14 @@ test('Админка проверяет доступ, считает событ�
   admin.cookie = confirmedCookie.split(';')[0]
   assert.equal((await request('/session', { client: admin })).user.dashboardAdmin, true)
   await request(paths[0], { client: previousSession, status: 401 })
+  await request('/admin/seo', { client: previousSession, status: 401 })
+  await request('/admin/seo', { client: admin, body: { url: 'https://example.test' }, status: 400 })
+  const initialAudit = await request('/admin/seo', { client: admin })
+  assert.equal(initialAudit.report, null)
+  assert.equal(initialAudit.origin, null)
+  assert.deepEqual(initialAudit.traffic.sources, [])
+  assert.deepEqual(initialAudit.history, [])
+  assert.deepEqual(await request('/admin/seo?progress=1', { client: admin }), { progress: null, error: null })
 
   const { items } = await request('/catalog')
   const program = items.find(p => ['open', 'upcoming', 'unknown'].includes(p.status))

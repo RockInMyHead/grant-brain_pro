@@ -40,8 +40,8 @@ function sitemap({ programs }, origin) {
     }</url>`).join('\n') + '\n</urlset>\n'
 }
 
-export function publicPages({ db, template, origin }) {
-  let data
+export function publicPages({ db, template, origin, catalogSnapshot }) {
+  let data = catalogSnapshot ? prepareCatalog(catalogSnapshot) : null
   let readAt = 0
   let sitemapBody
   const cache = new Map()
@@ -56,7 +56,7 @@ export function publicPages({ db, template, origin }) {
         body: 'User-agent: *\nDisallow: /api/\n' + (origin ? '\nSitemap: ' + origin + '/sitemap.xml\n' : ''),
       }
     }
-    if (!data || Date.now() - readAt > 60_000) {
+    if (!data || (!catalogSnapshot && Date.now() - readAt > 60_000)) {
       data = prepareCatalog(publicCatalog(snapshot(db)))
       readAt = Date.now()
       sitemapBody = undefined

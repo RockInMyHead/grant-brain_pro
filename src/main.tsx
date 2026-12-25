@@ -93,14 +93,15 @@ function App() {
     }
   }, [])
   const isAdminRoute = route.split('?', 1)[0] === '/admin'
+  const tab = isAdminRoute ? new URLSearchParams(route.split('?')[1]).get('tab') : null
   useEffect(() => {
     if (isAdminRoute) window.scrollTo(0, 0)
   }, [isAdminRoute])
   if (isAdminRoute) {
     if (!user) return <Redirect to={loginRoute(route).slice(1)} />
     return <>
-      <PageMetadata page={{ title: 'Панель администратора — Grantbrain' }} origin={origin} />
-      {!user.admin ? <AdminAccess /> : user.dashboardAdmin ? <Admin /> : <AdminVerification />}
+      <PageMetadata page={{ title: tab === 'seo' ? 'SEO и GEO — Grantbrain' : 'Панель администратора — Grantbrain' }} origin={origin} />
+      {!user.admin ? <AdminAccess /> : user.dashboardAdmin ? <Admin tab={tab} /> : <AdminVerification />}
     </>
   }
   return <CatalogProvider><Site route={route} /></CatalogProvider>

@@ -54,7 +54,7 @@ function replacePassword(db, res, id, hash, token, verifiedSessionAt = null) {
   return state(db, id, verifiedSessionAt)
 }
 
-export function api(db) {
+export function api(db, searchAdmin) {
   const limit = makeLimiter()
   return async (req, res, path) => {
     const token = getToken(req)
@@ -73,7 +73,8 @@ export function api(db) {
       const user = userFor(db, token)
       return state(db, user?.id, user?.session_verified_at)
     }
-    if (path === '/admin/dashboard' || path === '/admin/users') {
+    if (path === '/admin/dashboard' || path === '/admin/users' ||
+        (path === '/admin/seo' && req.method !== 'POST')) {
       check(req.method === 'GET', 'Метод не поддерживается.', 405)
       return transaction(db, () => {
         const user = userFor(db, token)
@@ -81,6 +82,9 @@ export function api(db) {
         check(isDashboardAdmin(user), 'Для доступа к админке подтвердите вход.', 403)
         const separator = req.url.indexOf('?')
         const query = new URLSearchParams(separator < 0 ? '' : req.url.slice(separator + 1))
+        if (path === '/admin/seo') {
+          return query.get('progress') === '1' ? searchAdmin.status() : searchAdmin.read()
+        }
         return path === '/admin/dashboard' ? dashboard(db, query) : dashboardUsers(db, query)
       }, { readOnly: true })
     }
@@ -205,6 +209,12 @@ export function api(db) {
     }
     check(user, 'Войдите в аккаунт, чтобы продолжить.', 401)
     check(req.headers['x-account-id'] === String(user.id), 'Сменился аккаунт. Обновите страницу.', 409)
+    if (path === '/admin/seo') {
+      check(isDashboardAdmin(user), 'Для доступа к админке подтвердите вход.', 403)
+      check(Object.keys(body).every(key => key === 'auto' && typeof body.auto === 'boolean'),
+        'Проверка доступна только для страниц Grantbrain.')
+      return searchAdmin.start(body.auto === true)
+    }
     if (path === '/password' || path === '/recovery-code') {
       limit('password:' + user.id, 10)
       const old = db.prepare('SELECT password_hash FROM users WHERE id=?').get(user.id)

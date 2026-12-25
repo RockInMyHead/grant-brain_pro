@@ -6,6 +6,7 @@ import { resolve, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { connect } from './database.mjs'
 import { api } from './api.mjs'
+import { createAdminSearch } from './admin-search.mjs'
 import { handleAuthGet } from './oauth.mjs'
 import { check, HttpError } from './security.mjs'
 import { configuredOrigin, publicPages } from './public-pages.mjs'
@@ -56,12 +57,10 @@ export function start({
   if (origin) publicHosts.push(new URL(origin).host)
   const files = staticFiles()
   const db = connect(filename)
-  const handle = api(db)
-  const page = publicPages({
-    db,
-    origin,
-    template: files.get('/index.html').data.toString('utf8'),
-  })
+  const template = files.get('/index.html').data.toString('utf8')
+  const searchAdmin = createAdminSearch(db, { origin, template })
+  const handle = api(db, searchAdmin)
+  const page = publicPages({ db, origin, template })
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'no-referrer')
@@ -106,6 +105,7 @@ export function start({
         throw new HttpError(404, 'Ресурс не найден.')
       }
       const { code, type, body, robots } = page(path, new URLSearchParams(search), 'http://127.0.0.1:' + localPort)
+      if (code === 200 && req.method === 'GET' && type.startsWith('text/html')) searchAdmin.record(req)
       if (robots) res.setHeader('X-Robots-Tag', robots)
       const compress = body.length > 4096 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')
       res.writeHead(code, {
@@ -122,7 +122,10 @@ export function start({
       json(res, 500, { error: 'Ошибка сервера. Повторите попытку.' })
     }
   })
-  server.on('close', () => db.close())
+  server.on('close', () => {
+    searchAdmin.close()
+    db.close()
+  })
   server.listen(port, '127.0.0.1', () =>
     console.log('Grantbrain http://127.0.0.1:' + server.address().port + '/'),
   )

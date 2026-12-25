@@ -3,6 +3,7 @@ import { Icon, useSession } from './shared'
 import type { glyphs } from './glyphs'
 import mark from './assets/mark.svg'
 import './admin.css'
+import { SearchAnalysis } from './SearchAnalysis'
 
 type Day = { date: string; registrations: number; activeUsers: number | null }
 type EventKind =
@@ -316,33 +317,67 @@ export function AdminVerification() {
   </AdminAccess>
 }
 
-export function Admin() {
-  const { user, logout } = useSession()
+function Overview() {
   const [period, setPeriod] = useState<Period>(30)
-  const [current, setCurrent] = useState<'overview' | 'users'>('overview')
+  const { value, retry } = useAdminData<Dashboard>(`/api/admin/dashboard?days=${period}`)
+  return (
+    <section className="admin-overview" aria-labelledby="admin-overview-heading">
+      <header><div><h2 id="admin-overview-heading">Обзор активности</h2><p>Регистрации, действия пользователей и подготовка заявок</p></div>
+        <div className="admin-period" role="group" aria-label="Период статистики">
+          {([7, 30, 90] as const).map(days => <button key={days} type="button" aria-pressed={period === days}
+            onClick={() => setPeriod(days)}>{days} дн.</button>)}
+        </div>
+      </header>
+      {!value ? <Loading label="Загружаем статистику…" /> : value.error ? <Failure message={value.error} retry={retry} /> :
+        value.data && <>
+          <dl className="admin-metrics">
+            <Metric icon="assignment" label="Пользователи" value={value.data.totals.users} detail="Всего аккаунтов" tone="blue" />
+            <Metric icon="schedule" label="Активные" value={value.data.totals.activeUsers} detail={`За ${period} дн.`} tone="hero" />
+            <Metric icon="verified" label="Подтверждённая почта" value={value.data.totals.verifiedUsers} detail="Всего аккаунтов" tone="mint" />
+            <Metric icon="description" label="Заявки" value={value.data.totals.applications}
+              detail={`${number.format(value.data.totals.draftApplications)} черновиков · ${number.format(value.data.totals.readyApplications)} готовых`} tone="amber" />
+          </dl>
+          <div className="admin-overview-grid">
+            <Trend key={period} series={value.data.series} trackingSince={value.data.trackingSince} />
+            <RecentActivity key={period} items={value.data.activity} />
+          </div>
+        </>}
+    </section>
+  )
+}
+
+export function Admin({ tab }: { tab: string | null }) {
+  const { user, logout } = useSession()
   const [logoutError, setLogoutError] = useState('')
   const top = useRef<HTMLElement>(null)
   const users = useRef<HTMLElement>(null)
-  const { value, retry } = useAdminData<Dashboard>(`/api/admin/dashboard?days=${period}`)
+  const current = tab === 'seo' || tab === 'users' ? tab : 'overview'
 
-  function go(dest: 'overview' | 'users') {
-    setCurrent(dest)
-    const section = dest === 'overview' ? top.current : users.current
+  function focusSection(dest: 'overview' | 'users' | 'seo') {
+    const section = dest === 'users' ? users.current : top.current
     section?.focus({ preventScroll: true })
-    section?.scrollIntoView({ block: 'start' })
+    if (dest === 'users') section?.scrollIntoView({ block: 'start' })
+    else window.scrollTo(0, 0)
   }
+  useEffect(() => { focusSection(current) }, [current])
 
   return (
     <div className="admin-shell">
       <aside className="admin-rail">
         <a className="admin-brand" href="/"><img src={mark} alt="" />Grantbrain</a>
         <nav aria-label="Навигация администратора">
-          <button type="button" aria-current={current === 'overview' ? 'location' : undefined} onClick={() => go('overview')}>
+          <a href="#/admin" aria-current={current === 'overview' ? 'location' : undefined}
+            onClick={() => current === 'overview' && focusSection('overview')}>
             <Icon name="calendar_month" size={20} />Обзор
-          </button>
-          <button type="button" aria-current={current === 'users' ? 'location' : undefined} onClick={() => go('users')}>
+          </a>
+          <a href="#/admin?tab=users" aria-current={current === 'users' ? 'location' : undefined}
+            onClick={() => current === 'users' && focusSection('users')}>
             <Icon name="assignment" size={20} />Пользователи
-          </button>
+          </a>
+          <a href="#/admin?tab=seo" aria-current={current === 'seo' ? 'page' : undefined}
+            onClick={() => current === 'seo' && focusSection('seo')}>
+            <Icon name="search" size={20} />SEO и GEO
+          </a>
           <a href="#/sources"><Icon name="description" size={20} />Источники</a>
         </nav>
         <a className="admin-site-link" href="/"><Icon name="arrow_back" size={19} />На сайт</a>
@@ -357,29 +392,10 @@ export function Admin() {
         </div>
         {logoutError && <p className="admin-logout-error" role="alert">{logoutError}</p>}
         <div className="admin-content">
-          <section className="admin-overview" aria-labelledby="admin-overview-heading">
-            <header><div><h2 id="admin-overview-heading">Обзор активности</h2><p>Регистрации, действия пользователей и подготовка заявок</p></div>
-              <div className="admin-period" role="group" aria-label="Период статистики">
-                {([7, 30, 90] as const).map(days => <button key={days} type="button" aria-pressed={period === days}
-                  onClick={() => setPeriod(days)}>{days} дн.</button>)}
-              </div>
-            </header>
-            {!value ? <Loading label="Загружаем статистику…" /> : value.error ? <Failure message={value.error} retry={retry} /> :
-              value.data && <>
-                <dl className="admin-metrics">
-                  <Metric icon="assignment" label="Пользователи" value={value.data.totals.users} detail="Всего аккаунтов" tone="blue" />
-                  <Metric icon="schedule" label="Активные" value={value.data.totals.activeUsers} detail={`За ${period} дн.`} tone="hero" />
-                  <Metric icon="verified" label="Подтверждённая почта" value={value.data.totals.verifiedUsers} detail="Всего аккаунтов" tone="mint" />
-                  <Metric icon="description" label="Заявки" value={value.data.totals.applications}
-                    detail={`${number.format(value.data.totals.draftApplications)} черновиков · ${number.format(value.data.totals.readyApplications)} готовых`} tone="amber" />
-                </dl>
-                <div className="admin-overview-grid">
-                  <Trend key={period} series={value.data.series} trackingSince={value.data.trackingSince} />
-                  <RecentActivity key={period} items={value.data.activity} />
-                </div>
-              </>}
-          </section>
-          <Directory sectionRef={users} />
+          {current === 'seo' ? <SearchAnalysis /> : <>
+            <Overview />
+            <Directory sectionRef={users} />
+          </>}
         </div>
       </main>
     </div>

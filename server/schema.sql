@@ -101,3 +101,11 @@ CREATE TABLE IF NOT EXISTS user_activity (
 CREATE INDEX IF NOT EXISTS user_activity_time ON user_activity(occurred_at);
 CREATE INDEX IF NOT EXISTS user_activity_user_time ON user_activity(user_id,occurred_at DESC);
 CREATE INDEX IF NOT EXISTS users_created_at ON users(created_at);
+
+-- One complete HTML audit per publication origin, plus compact summaries of recent runs.
+CREATE TABLE IF NOT EXISTS search_reports (
+  origin TEXT PRIMARY KEY,
+  checked_at TEXT NOT NULL,
+  report TEXT NOT NULL,
+  history TEXT NOT NULL
+) STRICT;

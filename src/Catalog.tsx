@@ -24,7 +24,7 @@ const programIllustrations = import.meta.glob<string>('./assets/support/*.webp',
 export const types = ['Гранты', 'Субсидии', 'Займы и кредиты', 'Акселераторы', 'Другие меры']
 const statuses = Object.keys(states) as Status[]
 export const listedStatuses: Status[] = ['open', 'upcoming', 'unknown']
-const pageSize = 18
+export const pageSize = 18
 
 function catalogHeading(query: URLSearchParams, region: string | null) {
   if (query.get('saved') === '1') return 'Избранное'
