@@ -112,7 +112,7 @@ function ApplicationForm({ program, existing }: { program: Program; existing?: A
 
   return (
     <main className="container program-detail apply-page">
-      <a className="program-back" href={existing ? '#/applications' : '#/program/' + program.id}>
+      <a className="program-back" href={existing ? '#/applications' : '/program/' + program.id}>
         <Icon name="arrow_back" size={20} />
         {existing ? 'Мои заявки' : 'Условия программы'}
       </a>
@@ -241,7 +241,7 @@ function ApplicationForm({ program, existing }: { program: Program; existing?: A
                 : intakeDate(program) && ' · ' + program.dateLabel}
             </p>
             <div className="apply-links">
-              <a href={'#/program/' + program.id}>
+              <a href={'/program/' + program.id}>
                 Условия программы <Icon name="arrow_forward" size={19} />
               </a>
               <a href={program.url} target="_blank" rel="noopener noreferrer">
@@ -296,7 +296,7 @@ export function Apply({ program }: { program: Program }) {
           <p>
             {program.statusText} · {program.title}
           </p>
-          <a href={'#/program/' + program.id} className="secondary">
+          <a href={'/program/' + program.id} className="secondary">
             К программе <Icon name="arrow_forward" size={20} />
           </a>
         </section>

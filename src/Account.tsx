@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Icon, sky, useSession } from './shared'
 import yandexYa from './assets/yandex-ya.svg'
+import { navigate } from './routes'
 import './account.css'
 
 function Password({
@@ -80,7 +81,7 @@ function AccountForm({
       const result = await mutate(action, data, (code, issuedAt) => setIssued({ code, issuedAt }))
       if (result.pendingVerification) return
       if (next) {
-        window.location.hash = next
+        navigate(next, true)
         return
       }
       if (action === '/password' || generating) form.reset()

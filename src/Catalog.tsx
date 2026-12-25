@@ -12,6 +12,7 @@ import {
   formatTime,
 } from './shared'
 import { programArt } from './program-art'
+import { navigate } from './routes'
 import './catalog.css'
 
 const programIllustrations = import.meta.glob<string>('./assets/support/*.webp', {
@@ -22,6 +23,42 @@ const programIllustrations = import.meta.glob<string>('./assets/support/*.webp',
 
 const types = ['Гранты', 'Субсидии', 'Займы и кредиты', 'Акселераторы', 'Другие меры']
 const statuses = Object.keys(states) as Status[]
+const listedStatuses: Status[] = ['open', 'upcoming', 'unknown']
+const pageSize = 18
+
+export function catalogHeading(query: URLSearchParams, region: string | null) {
+  if (query.get('saved') === '1') return 'Избранное'
+  const kinds = query.getAll('kind')
+  const kind = kinds.length === 1 ? types.find((_, i) => String(i) === kinds[0]) : undefined
+  const heading = kind ? kind + ' для бизнеса' : 'Каталог программ поддержки'
+  return region ? heading + ' — ' + region : heading
+}
+
+function catalogHref(query: URLSearchParams) {
+  const search = query.toString()
+  return '/catalog' + (search ? '?' + search : '')
+}
+
+function CatalogBrowse({ regions }: { regions: string[] }) {
+  return (
+    <section className="catalog-browse" aria-labelledby="catalog-browse-title">
+      <h2 id="catalog-browse-title">Программы по видам поддержки и регионам</h2>
+      <nav aria-label="Виды поддержки">
+        {types.map((type, i) => (
+          <a key={type} href={'/catalog?kind=' + i}>{type}</a>
+        ))}
+      </nav>
+      <details>
+        <summary>Регионы</summary>
+        <nav aria-label="Программы поддержки по регионам">
+          {regions.map((name) => (
+            <a key={name} href={'/catalog?region=' + encodeURIComponent(name)}>{name}</a>
+          ))}
+        </nav>
+      </details>
+    </section>
+  )
+}
 
 const sortOptions = [
   'По актуальности',
@@ -173,7 +210,7 @@ function CatalogRow({ program: p }: { program: Program }) {
             <Bookmark id={p.id} />
           </span>
         </div>
-        <a href={'#/program/' + p.id} className="secondary" aria-label={'Подробнее — ' + p.title}>
+        <a href={'/program/' + p.id} className="secondary" aria-label={'Подробнее — ' + p.title}>
           Подробнее <Icon name="arrow_forward" size={21} />
         </a>
       </div>
@@ -192,8 +229,6 @@ export function Catalog({ query }: { query: URLSearchParams }) {
       .filter((x) => x !== 'Вся Россия')
       .sort((a, b) => a.localeCompare(b, 'ru')),
   ]
-  const [limit, setLimit] = useState(18)
-  useEffect(() => setLimit(18), [query.toString()])
   const source = query.get('source') || ''
   const [small, setSmall] = useState(() => window.matchMedia('(max-width:740px)').matches)
   useEffect(() => {
@@ -222,22 +257,17 @@ export function Catalog({ query }: { query: URLSearchParams }) {
   function update(key: string, value: string | string[]) {
     const next = new URLSearchParams(query)
     next.delete(key)
+    next.delete('page')
     for (const entry of Array.isArray(value) ? value : [value]) {
       if (entry) next.append(key, entry)
     }
 
-    window.history.replaceState(
-      window.history.state,
-      '',
-      '#/catalog' + (next.toString() ? '?' + next : ''),
-    )
-    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    navigate(catalogHref(next), true)
   }
 
   function clear() {
     setText('')
-    window.history.replaceState(window.history.state, '', '#/catalog' + (onlySaved ? '?saved=1' : ''))
-    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    navigate('/catalog' + (onlySaved ? '?saved=1' : ''), true)
   }
 
   const results = searchPrograms(
@@ -252,7 +282,7 @@ export function Catalog({ query }: { query: URLSearchParams }) {
         (!selectedKinds.length || selectedKinds.includes(String(typeNames.indexOf(p.type)))) &&
         (selectedStates.length
           ? selectedStates.includes(String(statuses.indexOf(p.status)))
-          : onlySaved || !!source || ['open', 'upcoming', 'unknown'].includes(p.status)) &&
+          : onlySaved || !!source || listedStatuses.includes(p.status)) &&
         (!region || p.regions.includes(regions[region])) &&
         (!min || (p.max !== null && p.max >= Number(min))) &&
         (!max || (p.max !== null && p.max <= Number(max))),
@@ -262,13 +292,30 @@ export function Catalog({ query }: { query: URLSearchParams }) {
   if (sort === 2) results.sort((a, b) => (b.max ?? -1) - (a.max ?? -1))
   if (sort === 3) results.sort((a, b) => (a.max ?? Infinity) - (b.max ?? Infinity))
   const emptySaved = onlySaved && saved.length === 0
+  const requestedPage = Number(query.get('page') ?? 1)
+  const pageCount = Math.ceil(results.length / pageSize) || 1
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0
+    ? Math.min(requestedPage, pageCount)
+    : 1
+  const offset = (page - 1) * pageSize
+  const showBrowse = ![...query.keys()].some((key) => key !== 'page')
+  const listedRegions = showBrowse
+    ? new Set(programs.filter((p) => listedStatuses.includes(p.status)).flatMap((p) => p.regions))
+    : null
+
+  function pageHref(index: number) {
+    const next = new URLSearchParams(query)
+    if (index > 1) next.set('page', String(index))
+    else next.delete('page')
+    return catalogHref(next)
+  }
 
   return (
     <main className="container catalog">
       <div className="catalog-heading">
-        <h1>{onlySaved ? 'Избранное' : 'Каталог программ'}</h1>
+        <h1>{catalogHeading(query, region ? regions[region] : null)}</h1>
         {onlySaved && (
-          <a href="#/catalog">
+          <a href="/catalog">
             Все программы <Icon name="arrow_forward" size={20} />
           </a>
         )}
@@ -283,7 +330,9 @@ export function Catalog({ query }: { query: URLSearchParams }) {
             Источники и проверка данных <Icon name="arrow_forward" size={17} />
           </a>
         ) : (
-          <span>Каталог мер поддержки</span>
+          <a href="/about">
+            Как проверяются данные <Icon name="arrow_forward" size={17} />
+          </a>
         )}
         <span>Для записей из индекса ГИСП уточняйте приём у организатора.</span>
       </div>
@@ -394,13 +443,23 @@ export function Catalog({ query }: { query: URLSearchParams }) {
               />
             </div>
           </div>
-          {results.slice(0, limit).map((p) => (
+          {results.slice(offset, offset + pageSize).map((p) => (
             <CatalogRow program={p} key={p.id} />
           ))}
-          {results.length > limit && (
-            <button className="secondary more-results" onClick={() => setLimit((l) => l + 18)}>
-              Показать ещё {Math.min(18, results.length - limit)}
-            </button>
+          {pageCount > 1 && (
+            <nav className="catalog-pagination" aria-label="Страницы каталога">
+              {page > 1 && (
+                <a className="secondary" href={pageHref(page - 1)} rel="prev">
+                  <Icon name="arrow_back" size={18} /> Назад
+                </a>
+              )}
+              <span aria-current="page">Страница {page} из {pageCount}</span>
+              {page < pageCount && (
+                <a className="secondary" href={pageHref(page + 1)} rel="next">
+                  Далее <Icon name="arrow_forward" size={18} />
+                </a>
+              )}
+            </nav>
           )}
           {!results.length && (
             <div className="catalog-empty">
@@ -412,7 +471,7 @@ export function Catalog({ query }: { query: URLSearchParams }) {
                   : 'Измените запрос или сбросьте фильтры.'}
               </p>
               {emptySaved ? (
-                <a className="secondary" href="#/catalog">
+                <a className="secondary" href="/catalog">
                   В каталог
                 </a>
               ) : (
@@ -424,6 +483,9 @@ export function Catalog({ query }: { query: URLSearchParams }) {
           )}
         </section>
       </div>
+      {listedRegions && (
+        <CatalogBrowse regions={regions.filter((name) => listedRegions.has(name))} />
+      )}
     </main>
   )
 }

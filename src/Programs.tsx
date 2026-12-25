@@ -208,7 +208,7 @@ export function ProgramDetail({ program }: { program: Program }) {
   const date = intakeDate(program)
   return (
     <main className="container program-detail">
-      <a href="#/catalog" className="program-back">
+      <a href="/catalog" className="program-back">
         <Icon name="arrow_back" size={20} />
         Каталог программ
       </a>
@@ -277,7 +277,7 @@ export function ProgramDetail({ program }: { program: Program }) {
               </p>
             </>
           ) : (
-            <a className="secondary" href="#/catalog">
+            <a className="secondary" href="/catalog">
               Другие программы <Icon name="arrow_forward" size={22} />
             </a>
           )}
@@ -314,7 +314,7 @@ function ApplicationCard({ item, program }: { item: Application; program?: Progr
         <h2>{program ? <a href={link}>{item.title}</a> : item.title}</h2>
         <p>
           {program ? (
-            <a className="application-program" href={'#/program/' + program.id}>
+            <a className="application-program" href={'/program/' + program.id}>
               {program.title}
             </a>
           ) : (
@@ -351,7 +351,7 @@ export function Applications() {
     <main className="container applications">
       <div className="applications-header">
         <h1>Мои заявки</h1>
-        <a href="#/catalog" className="primary">
+        <a href="/catalog" className="primary">
           Найти программу <Icon name="arrow_forward" size={21} />
         </a>
       </div>

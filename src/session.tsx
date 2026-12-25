@@ -7,6 +7,7 @@ import {
   useRef,
   type ReactNode,
 } from 'react'
+import { navigate, readRoute } from './routes'
 
 export type Slot = { day: number; time: string }
 export type Application = {
@@ -190,7 +191,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const toggle = (id: string) => {
     if (!current.current.user) {
       pendingFavorite.current = id
-      location.hash = loginRoute(location.hash.slice(1) || '/')
+      navigate(loginRoute(readRoute()).slice(1))
       return
     }
     void mutate('/favorites', { programId: id, saved: !current.current.saved.includes(id) }).catch(
@@ -203,14 +204,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }
   const logout = async () => {
     await mutate('/logout')
-    location.hash = '/'
+    navigate('/')
   }
   useEffect(() => {
     const clearIntent = () => {
       if (!/^#\/(register|login|recover|verify)(\?|$)/.test(location.hash)) pendingFavorite.current = null
     }
     window.addEventListener('hashchange', clearIntent)
-    return () => window.removeEventListener('hashchange', clearIntent)
+    window.addEventListener('popstate', clearIntent)
+    return () => {
+      window.removeEventListener('hashchange', clearIntent)
+      window.removeEventListener('popstate', clearIntent)
+    }
   }, [])
   if (!state)
     return (

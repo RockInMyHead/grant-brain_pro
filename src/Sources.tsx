@@ -22,19 +22,19 @@ export function Sources() {
   const regionsReachable = regions.filter((r) => r.operatorsReachable).length
   return (
     <main className="container sources-page">
-      <a href="#/catalog" className="program-back">
+      <a href="/catalog" className="program-back">
         <Icon name="arrow_back" size={20} />
         Каталог программ
       </a>
       <h1>Источники и обновления</h1>
       <div className="source-numbers">
-        <a href="#/catalog">
+        <a href="/catalog">
           <b>{current.length.toLocaleString('ru-RU')}</b>В каталоге
         </a>
-        <a href="#/catalog?state=0">
+        <a href="/catalog?state=0">
           <b>{open.toLocaleString('ru-RU')}</b>Подтверждён приём
         </a>
-        <a href="#/catalog?source=gisp-index">
+        <a href="/catalog?source=gisp-index">
           <b>{indexed.length.toLocaleString('ru-RU')}</b>Из индекса ГИСП
         </a>
         <div>
@@ -77,7 +77,7 @@ export function Sources() {
                 {formatTime(f.nextDue)}
               </div>
               <span data-result={f.result}>{labels[f.result] || 'В очереди'}</span>
-              <a className="feed-count" href={'#/catalog?source=' + f.id}>
+              <a className="feed-count" href={'/catalog?source=' + f.id}>
                 {f.total}
                 <Icon name="arrow_forward" size={18} />
               </a>
@@ -108,7 +108,7 @@ export function Sources() {
           {rows.map((r) => (
             <a
               key={r.name}
-              href={'#/catalog?region=' + encodeURIComponent(r.name)}
+              href={'/catalog?region=' + encodeURIComponent(r.name)}
               title={r.error || 'Проверено ' + formatTime(r.checked)}
             >
               <span>

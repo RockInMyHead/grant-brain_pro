@@ -18,18 +18,23 @@ import {
 } from './shared'
 import { Auth, Account } from './Account'
 import { loginRoute } from './session'
-import { Catalog } from './Catalog'
+import { Catalog, catalogHeading } from './Catalog'
+import { About } from './About'
 import { ProgramDetail, Applications, Apply } from './Programs'
+import { isPublicRoute, navigate, readRoute, routeHref } from './routes'
 
 import './live.css'
 
 const mark = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
 document.querySelector<HTMLLinkElement>('link[rel=icon]')!.href = mark
+const initialPath = location.pathname + location.search
+const initialTitle = document.querySelector<HTMLMetaElement>('meta[property="og:title"]')?.content
 
 const nav = [
   ['/', 'Главная'],
   ['/catalog', 'Каталог программ'],
   ['/applications', 'Мои заявки'],
+  ['/about', 'О каталоге'],
   ['/sources', 'Источники'],
 ]
 
@@ -86,7 +91,7 @@ function Header({ path, savedOnly }: { path: string; savedOnly: boolean }) {
       }}
     >
       <div className="container header-row">
-        <a className="brand" href="#/" aria-label="Grantbrain — главная">
+        <a className="brand" href="/" aria-label="Grantbrain — главная">
           <img src={mark} alt="" />
           Grantbrain
         </a>
@@ -97,13 +102,13 @@ function Header({ path, savedOnly }: { path: string; savedOnly: boolean }) {
           {nav
             .filter(([href]) => href !== '/sources' || user?.admin)
             .map(([href, label]) => (
-            <a key={href} href={'#' + href} aria-current={active === href ? 'page' : undefined}>
-              {label}
-              {href === '/applications' && !!applications.length && (
-                <small>{applications.length}</small>
-              )}
-            </a>
-          ))}
+              <a key={href} href={routeHref(href)} aria-current={active === href ? 'page' : undefined}>
+                {label}
+                {href === '/applications' && !!applications.length && (
+                  <small>{applications.length}</small>
+                )}
+              </a>
+            ))}
           {!user && (
             <a className="menu-register" href="#/register">
               Регистрация
@@ -164,7 +169,7 @@ function Header({ path, savedOnly }: { path: string; savedOnly: boolean }) {
             <h2>Уведомления</h2>
             {!notices.length && <p>Здесь будут новости о ваших заявках и консультациях.</p>}
             {notices.map((n) => (
-              <a key={n.id} href={'#' + n.path}>
+              <a key={n.id} href={routeHref(n.path)}>
                 <Icon name={n.path === '/confirmation' ? 'event_available' : 'assignment'} />
                 {n.message}
               </a>
@@ -204,9 +209,7 @@ function Header({ path, savedOnly }: { path: string; savedOnly: boolean }) {
 }
 
 function Home() {
-  const [query, setQuery] = useState('')
-  const { user } = useSession()
-  const { programs, regions } = useCatalog()
+  const { programs } = useCatalog()
   const available = programs.filter((p) => ['open', 'upcoming', 'unknown'].includes(p.status))
   const selected = [
     available.find((p) => p.status === 'open'),
@@ -231,26 +234,17 @@ function Home() {
         </div>
         <div className="container hero-copy">
           <h1>
-            Финансирование<em>для бизнеса</em>
+            Финансирование <em>для бизнеса</em>
           </h1>
-          <p>Найдите гранты, субсидии, займы и акселераторы для своего проекта.</p>
-          <form
-            className="hero-search"
-            role="search"
-            onSubmit={(e) => {
-              e.preventDefault()
-              location.hash =
-                '/catalog' + (query.trim() ? '?q=' + encodeURIComponent(query.trim()) : '')
-            }}
-          >
+          <p>Найдите гранты, субсидии, займы и акселераторы для бизнеса в России.</p>
+          <form className="hero-search" role="search" action="/catalog">
             <label>
               <Icon name="auto_awesome" size={25} />
               <input
                 type="search"
+                name="q"
                 aria-label="На что нужны деньги?"
                 placeholder="На что нужны деньги?"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
               />
             </label>
             <button className="primary" aria-label="Подобрать">
@@ -260,7 +254,7 @@ function Home() {
           <div className="suggestions">
             <span>Например</span>
             {['акселератор', 'оборудование', 'экспорт'].map((s) => (
-              <a key={s} href={'#/catalog?q=' + encodeURIComponent(s)}>
+              <a key={s} href={'/catalog?q=' + encodeURIComponent(s)}>
                 {s}
               </a>
             ))}
@@ -270,7 +264,7 @@ function Home() {
       <section className="container picks">
         <div className="picks-heading">
           <h2>Программы поддержки</h2>
-          <a href="#/catalog">
+          <a href="/catalog">
             Все программы <Icon name="arrow_forward" size={22} />
           </a>
         </div>
@@ -285,7 +279,7 @@ function Home() {
               <div className="pick-body">
                 <div className="pick-title">
                   <h3>
-                    <a href={'#/program/' + p.id}>{p.title}</a>
+                    <a href={'/program/' + p.id}>{p.title}</a>
                   </h3>
                   <Bookmark id={p.id} />
                 </div>
@@ -306,19 +300,16 @@ function Home() {
         {!picks.length && (
           <p className="live-empty">Нет актуальных карточек. Откройте каталог программ.</p>
         )}
-        {user?.admin && (
-          <a className="live-link" href="#/sources">
-            <Icon name="schedule" size={18} />
-            Как обновляются данные · Проверено регионов {regions.filter((x) => !x.error).length} из{' '}
-            {regions.length || '—'} <Icon name="arrow_forward" size={18} />
-          </a>
-        )}
+        <a className="live-link" href="/about">
+          <Icon name="schedule" size={18} />
+          Как обновляются данные <Icon name="arrow_forward" size={18} />
+        </a>
       </section>
       <section className="container home-guide" aria-labelledby="home-guide-title">
         <div className="home-guide-panel">
           <header>
             <h2 id="home-guide-title">Как получить поддержку</h2>
-            <a className="secondary" href="#/catalog">
+            <a className="secondary" href="/catalog">
               Открыть каталог <Icon name="arrow_forward" size={20} />
             </a>
           </header>
@@ -362,7 +353,7 @@ function Appointments() {
               По вопросам подачи заявки обратитесь к организатору. В карточке каждой программы есть
               ссылка на его сайт.
             </p>
-            <a href="#/catalog" className="secondary">
+            <a href="/catalog" className="secondary">
               Открыть каталог
             </a>
           </>
@@ -374,21 +365,34 @@ function Appointments() {
 
 function Redirect({ to }: { to: string }) {
   useEffect(() => {
-    location.replace('#' + to)
+    navigate(to, true)
   }, [to])
   return null
 }
 
 function App() {
-  const { programs } = useCatalog()
-  const [hash, setHash] = useState(location.hash)
+  const { programs, regions } = useCatalog()
+  const [route, setRoute] = useState(readRoute)
   const { user, refresh } = useSession()
   useEffect(() => {
-    const handle = () => setHash(location.hash)
+    const handle = () => {
+      const next = readRoute()
+      if (location.hash.startsWith('#/') && isPublicRoute(next)) {
+        history.replaceState(history.state, '', next)
+      }
+      setRoute(next)
+    }
+    handle()
     addEventListener('hashchange', handle)
-    return () => removeEventListener('hashchange', handle)
+    addEventListener('popstate', handle)
+    return () => {
+      removeEventListener('hashchange', handle)
+      removeEventListener('popstate', handle)
+    }
   }, [])
-  const [path, params] = (hash.slice(1) || '/').split('?')
+  const queryStart = route.indexOf('?')
+  const path = queryStart === -1 ? route : route.slice(0, queryStart)
+  const params = queryStart === -1 ? '' : route.slice(queryStart + 1)
   const query = new URLSearchParams(params)
   const program = programs.find((p) => path === '/program/' + p.id)
   const applying = programs.find((p) => path === '/apply/' + p.id)
@@ -397,7 +401,7 @@ function App() {
     savedOnly || applying || ['/account', '/applications', '/booking', '/confirmation'].includes(path)
   const destination = query.get('next') || '/account'
   const next =
-    /^\/(account|applications|booking|confirmation|catalog|sources|apply\/[a-z0-9-]+|program\/[a-z0-9-]+)?(\?[^#]*)?$/.test(
+    /^\/(account|applications|booking|confirmation|catalog|about|sources|apply\/[a-z0-9-]+|program\/[a-z0-9-]+)?(\?[^#]*)?$/.test(
       destination,
     )
       ? destination
@@ -409,18 +413,29 @@ function App() {
     '/recover': 'Восстановление доступа',
     '/confirmation': 'Подтверждение записи',
   }
-  useEffect(() => {
-    window.scrollTo(0, 0)
-    const title = savedOnly
-      ? 'Избранное'
-      : (program?.title ??
-        applying?.title ??
-        titles[path] ??
+  const region = query.get('region')
+  const knownRegion = region && (
+    region === 'Вся Россия' ||
+    regions.some((entry) => entry.name === region) ||
+    programs.some((entry) => entry.regions.includes(region))
+  )
+  const title =
+    path === '/catalog'
+      ? catalogHeading(query, knownRegion ? region : null)
+      : (program?.title ?? applying?.title ?? titles[path] ??
         (path === '/sources' && !user?.admin ? undefined : nav.find((n) => n[0] === path)?.[1]))
-    document.title = (title || 'Страница не найдена') + ' — Grantbrain'
+  useEffect(() => {
+    document.title =
+      (!savedOnly && route === initialPath && initialTitle) ||
+      (title || 'Страница не найдена') + ' — Grantbrain'
+  }, [route, savedOnly, title])
+  useEffect(() => {
+    if (!location.hash || location.hash.startsWith('#/')) window.scrollTo(0, 0)
+  }, [path])
+  useEffect(() => {
     if (path === '/booking' && user) void refresh().catch(() => {})
-  }, [path, savedOnly, program?.title, applying?.title, refresh, user?.id])
-  if (!user && requiresLogin) return <Redirect to={loginRoute(hash.slice(1)).slice(1)} />
+  }, [path, refresh, user?.id])
+  if (!user && requiresLogin) return <Redirect to={loginRoute(route).slice(1)} />
   let content
   if (program) content = <ProgramDetail program={program} />
   else if (applying) content = <Apply key={applying.id} program={applying} />
@@ -443,6 +458,9 @@ function App() {
       case '/catalog':
         content = <Catalog query={query} />
         break
+      case '/about':
+        content = <About />
+        break
       case '/applications':
         content = <Applications />
         break
@@ -454,7 +472,7 @@ function App() {
         content = (
           <main className="container not-found">
             <h1>Страница не найдена</h1>
-            <a href="#/">На главную</a>
+            <a href="/">На главную</a>
           </main>
         )
     }

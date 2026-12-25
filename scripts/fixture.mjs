@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { once } from 'node:events'
 
-export async function fixture() {
+export async function fixture(options = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'grantbrain-test-'))
   let server
   async function stop() {
     await new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())))
   }
   async function launch() {
-    server = start({ port: 0, filename: join(folder, 'test.sqlite') })
+    server = start({ ...options, port: 0, filename: join(folder, 'test.sqlite') })
     await once(server, 'listening')
     return 'http://127.0.0.1:' + server.address().port
   }

@@ -15,7 +15,7 @@ try {
   const programs = new Map(items.map((item) => [item.id, item]))
   const canStart = (p) => ['open', 'upcoming', 'unknown'].includes(p.status)
   const lookup = (href) => {
-    const program = programs.get(href?.match(/^#\/program\/([^/?#]+)$/)?.[1])
+    const program = programs.get(href?.match(/^\/program\/([^/?#]+)$/)?.[1])
     assert(program, 'В каталоге отсутствует программа ' + href)
     return program
   }
@@ -28,7 +28,8 @@ try {
     if (r.status() >= 500) errors.push(r.status() + ' ' + r.url())
   })
   async function go(path, selector) {
-    await page.goto(app.origin + '/#/' + path)
+    const publicRoute = !path || /^(catalog(?:\?|$)|program\/|about$)/.test(path)
+    await page.goto(app.origin + (publicRoute ? '/' : '/#/') + path)
     await $(selector).first().waitFor()
   }
   async function capture(name) {
@@ -61,9 +62,11 @@ try {
     replacement = randomUUID()
   await go('sources', '.catalog')
   assert.equal(await $('.sources-page').count(), 0)
+  await go('about', '.about-page')
+  assert.equal(await $('.about-page a[href="/#/sources"]').count(), 0)
   await go('', '.pick-card')
   const picks = await $('.pick-card').evaluateAll((cards) =>
-    cards.map((card) => card.querySelector('a[href^="#/program/"]')?.getAttribute('href')),
+    cards.map((card) => card.querySelector('a[href^="/program/"]')?.getAttribute('href')),
   )
   assert.equal(picks.length, 3)
   assert.equal(new Set(picks).size, 3)
@@ -119,8 +122,15 @@ try {
   await $('.apply-form button[name=submit]').click()
   await $('.application-card [data-status=review]').waitFor()
   assert.equal(await $('.application-card .application-program').getAttribute('href'), picks[0])
-  await go('catalog?kind=3', '.catalog-row a[href^="#/program/"]')
-  const accelerators = await $('.catalog-row a[href^="#/program/"]').evaluateAll((links) =>
+  await go('catalog', '.catalog-row')
+  const firstResult = await $('.catalog-row a[href^="/program/"]').first().getAttribute('href')
+  await $('.catalog-pagination a[rel=next]').click()
+  await page.waitForURL((url) => url.pathname === '/catalog' && url.searchParams.get('page') === '2')
+  await $('.catalog-row').first().waitFor()
+  assert.notEqual(await $('.catalog-row a[href^="/program/"]').first().getAttribute('href'), firstResult)
+  await page.goto(app.origin + '/#/catalog?kind=3')
+  await page.waitForURL((url) => url.pathname === '/catalog' && url.search === '?kind=3' && !url.hash)
+  const accelerators = await $('.catalog-row a[href^="/program/"]').evaluateAll((links) =>
     links.map((link) => link.getAttribute('href')),
   )
   assert(accelerators.length)
@@ -133,10 +143,11 @@ try {
     await $('.coverage-search input').fill(sample.region)
     await $('.coverage-grid a').first().click()
     await $('.catalog-row').first().waitFor()
-    const rows = await $('.catalog-row a[href^="#/program/"]').evaluateAll((links) =>
+    const rows = await $('.catalog-row a[href^="/program/"]').evaluateAll((links) =>
       links.map((a) => a.getAttribute('href')),
     )
-    const region = new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('region')
+    const region = new URL(page.url()).searchParams.get('region')
+    assert(region)
     for (const row of rows) assert(lookup(row).regions.includes(region))
     await go('program/' + sample.id, '[data-program="' + sample.id + '"]')
     const hrefs = await $('.program-conditions .program-link').evaluateAll((links) =>
@@ -152,6 +163,7 @@ try {
       ['apply/' + first.id, '[name=withdraw]'],
       ['apply/' + other.id, '[name=save]'],
       ['catalog', '.catalog-row'],
+      ['about', '.about-page'],
       ['sources', '.sources-page'],
       ...featured.map(({ id }) => ['program/' + id, '[data-program="' + id + '"]']),
       ['', '.pick-card'],
@@ -206,7 +218,7 @@ try {
     .first()
     .waitFor()
   assert.equal(await $('.catalog-row h3').first().textContent(), target.title)
-  assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('q'), target.title)
+  assert.equal(new URL(page.url()).searchParams.get('q'), target.title)
   console.log('Browser flows passed')
 } finally {
   if (errors.length) console.log(JSON.stringify(errors))

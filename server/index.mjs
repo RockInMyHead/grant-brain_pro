@@ -8,6 +8,7 @@ import { connect } from './database.mjs'
 import { api } from './api.mjs'
 import { handleAuthGet } from './oauth.mjs'
 import { check, HttpError } from './security.mjs'
+import { configuredOrigin, publicPages } from './public-pages.mjs'
 
 const dir = fileURLToPath(new URL('../dist/', import.meta.url))
 const contentTypes = {
@@ -48,10 +49,20 @@ function json(res, code, value) {
 export function start({
   port = 4174,
   filename = fileURLToPath(new URL('../data/grantbrain.sqlite', import.meta.url)),
+  publicOrigin = process.env.PUBLIC_ORIGIN,
 } = {}) {
+  const origin = configuredOrigin(publicOrigin)
+  const publicHosts = (process.env.GRANTBRAIN_HOSTS || '').split(',').map((host) => host.trim().toLowerCase()).filter(Boolean)
+  if (origin) publicHosts.push(new URL(origin).host)
   const files = staticFiles()
   const db = connect(filename)
   const handle = api(db)
+  const page = publicPages({
+    db,
+    origin,
+    template: files.get('/index.html').data.toString('utf8'),
+    socialImage: [...files.keys()].find((path) => /^\/assets\/sky-[^/]+\.(png|webp)$/.test(path)),
+  })
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'no-referrer')
@@ -61,31 +72,44 @@ export function start({
     )
     try {
       const localPort = server.address().port
-      const allowedHosts = new Set([
-        '127.0.0.1:' + localPort,
-        'localhost:' + localPort,
-        ...(process.env.GRANTBRAIN_HOSTS || '')
-          .split(',')
-          .map((h) => h.trim())
-          .filter(Boolean),
-      ])
-      check(allowedHosts.has(req.headers.host), 'Неверный адрес.', 403)
-      const path = req.url.split('?')[0]
-      if (
-        req.method === 'GET' &&
-        (path === '/api/verify' || path === '/api/auth/yandex' || path === '/api/auth/yandex/callback')
+      check(
+        ['127.0.0.1:' + localPort, 'localhost:' + localPort, ...publicHosts].includes(req.headers.host?.toLowerCase()),
+        'Неверный адрес.',
+        403,
       )
-        return handleAuthGet(db, req, res, path)
-      if (path.startsWith('/api/')) return json(res, 200, await handle(req, res, path.slice(4)))
+      const separator = req.url.indexOf('?')
+      const path = separator < 0 ? req.url : req.url.slice(0, separator)
+      const search = separator < 0 ? '' : req.url.slice(separator)
+      if (path === '/api' || path.startsWith('/api/')) {
+        res.setHeader('X-Robots-Tag', 'noindex')
+        if (req.method === 'GET' &&
+          ['/api/verify', '/api/auth/yandex', '/api/auth/yandex/callback'].includes(path)) {
+          return await handleAuthGet(db, req, res, path)
+        }
+        return json(res, 200, await handle(req, res, path.slice(4)))
+      }
       check(req.method === 'GET' || req.method === 'HEAD', 'Метод не поддерживается.', 405)
-      const file = files.get(path === '/' ? '/index.html' : path)
-      check(file, 'Ресурс не найден.', 404)
-      res.writeHead(200, {
-        'Content-Type': file.mime,
-        'Content-Length': file.data.length,
-        'Cache-Control': path.startsWith('/assets/') ? 'public,max-age=31536000,immutable' : 'no-cache',
-      })
-      res.end(file.data)
+      if (path === '/index.html' || /^\/(catalog|about|program\/[a-z0-9-]+)\/$/.test(path)) {
+        res.writeHead(308, { Location: (path === '/index.html' ? '/' : path.slice(0, -1)) + search })
+        return res.end()
+      }
+      const file = files.get(path)
+      if (file) {
+        res.writeHead(200, {
+          'Content-Type': file.mime,
+          'Content-Length': file.data.length,
+          'Cache-Control': 'public,max-age=31536000,immutable',
+        })
+        return res.end(req.method === 'HEAD' ? undefined : file.data)
+      }
+      if (path.startsWith('/assets/')) {
+        res.setHeader('X-Robots-Tag', 'noindex')
+        throw new HttpError(404, 'Ресурс не найден.')
+      }
+      const { code, type, body, robots } = page(path, new URLSearchParams(search), 'http://127.0.0.1:' + localPort)
+      if (robots) res.setHeader('X-Robots-Tag', robots)
+      res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-cache' })
+      res.end(req.method === 'HEAD' ? undefined : body)
     } catch (e) {
       if (e instanceof HttpError) return json(res, e.status, { error: e.message })
       console.error('Server error', e.code ?? e.name)
