@@ -101,7 +101,7 @@ export function loginRoute(next: string) {
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State | null>(null)
+  const [state, setState] = useState<State | null>(import.meta.env.SSR ? guest : null)
   const [warning, setWarning] = useState('')
   const [initialError, setInitialError] = useState(false)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
@@ -218,6 +218,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('popstate', clearIntent)
     }
   }, [])
+  if (!state && document.getElementById('initial-page')) {
+    return initialError ? <div role="alert" className="session-warning">
+      {offline} <button onClick={() => void refresh().catch(() => {})}>Повторить</button>
+    </div> : null
+  }
   if (!state)
     return (
       <main className="session-splash" role="status">

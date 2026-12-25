@@ -314,7 +314,8 @@ select:focus-visible {
   padding: 12px;
   letter-spacing: -0.018em;
 }
-.dropdown h2 {
+.dropdown-title {
+  display: block;
   font-size: 20px;
   letter-spacing: -0.03em;
   font-weight: 600;
@@ -619,6 +620,12 @@ select:focus-visible {
 }
 .not-found {
   padding-block: 80px;
+}
+.not-found h2,
+.not-found h3,
+.sources-page section > h3 {
+  margin-block: 1rem .4rem;
+  font-weight: 600;
 }
 .not-found a {
   color: var(--blue);

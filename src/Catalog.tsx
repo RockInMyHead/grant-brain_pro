@@ -3,10 +3,10 @@ import {
   Bookmark,
   Icon,
   useCatalog,
-  useSaved,
   useSession,
   states,
   types as typeNames,
+  type CatalogState,
   type Program,
   type Status,
   formatTime,
@@ -21,12 +21,12 @@ const programIllustrations = import.meta.glob<string>('./assets/support/*.webp',
   query: '?url',
 })
 
-const types = ['Гранты', 'Субсидии', 'Займы и кредиты', 'Акселераторы', 'Другие меры']
+export const types = ['Гранты', 'Субсидии', 'Займы и кредиты', 'Акселераторы', 'Другие меры']
 const statuses = Object.keys(states) as Status[]
-const listedStatuses: Status[] = ['open', 'upcoming', 'unknown']
+export const listedStatuses: Status[] = ['open', 'upcoming', 'unknown']
 const pageSize = 18
 
-export function catalogHeading(query: URLSearchParams, region: string | null) {
+function catalogHeading(query: URLSearchParams, region: string | null) {
   if (query.get('saved') === '1') return 'Избранное'
   const kinds = query.getAll('kind')
   const kind = kinds.length === 1 ? types.find((_, i) => String(i) === kinds[0]) : undefined
@@ -42,7 +42,7 @@ function catalogHref(query: URLSearchParams) {
 function CatalogBrowse({ regions }: { regions: string[] }) {
   return (
     <section className="catalog-browse" aria-labelledby="catalog-browse-title">
-      <h2 id="catalog-browse-title">Программы по видам поддержки и регионам</h2>
+      <h3 id="catalog-browse-title">Программы по видам поддержки и регионам</h3>
       <nav aria-label="Виды поддержки">
         {types.map((type, i) => (
           <a key={type} href={'/catalog?kind=' + i}>{type}</a>
@@ -52,7 +52,7 @@ function CatalogBrowse({ regions }: { regions: string[] }) {
         <summary>Регионы</summary>
         <nav aria-label="Программы поддержки по регионам">
           {regions.map((name) => (
-            <a key={name} href={'/catalog?region=' + encodeURIComponent(name)}>{name}</a>
+            <a key={name} href={'/catalog?' + new URLSearchParams({ region: name })}>{name}</a>
           ))}
         </nav>
       </details>
@@ -101,7 +101,7 @@ function searchPrograms(text: string, programs: Program[]) {
     .map((x) => x.program)
 }
 
-function countLabel(count: number) {
+export function countLabel(count: number) {
   const form = new Intl.PluralRules('ru').select(count)
   return (
     count.toLocaleString('ru-RU') +
@@ -111,11 +111,13 @@ function countLabel(count: number) {
 
 function Select({
   label,
+  name,
   choices,
   value,
   onChange,
 }: {
   label: string
+  name?: string
   choices: string[]
   value: number
   onChange: (index: number) => void
@@ -126,11 +128,12 @@ function Select({
       <Icon name="keyboard_arrow_down" size={19} />
       <select
         aria-label={label}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
+        name={name}
+        value={name ? (value ? choices[value] : '') : value}
+        onChange={(event) => onChange(event.target.selectedIndex)}
       >
         {choices.map((choice, i) => (
-          <option key={choice} value={i}>
+          <option key={choice} value={name ? (i ? choice : '') : i}>
             {choice}
           </option>
         ))}
@@ -177,12 +180,12 @@ function CheckGroup({
   )
 }
 
-function CatalogRow({ program: p }: { program: Program }) {
+function CatalogRow({ program: p, lazy }: { program: Program; lazy: boolean }) {
   const illustration = programIllustrations[`./assets/support/${programArt(p)}.webp`]
   return (
-    <article className="catalog-row">
+    <article className="catalog-row" aria-labelledby={'program-' + p.id}>
       <div className="catalog-art" aria-hidden="true">
-        <img src={illustration} alt="" decoding="async" draggable={false} />
+        <img src={illustration} loading={lazy ? 'lazy' : 'eager'} alt="" decoding="async" draggable={false} />
       </div>
       <div className="catalog-summary">
         <div className="catalog-tags">
@@ -192,15 +195,15 @@ function CatalogRow({ program: p }: { program: Program }) {
             {p.region}
           </span>
         </div>
-        <h3>{p.title}</h3>
+        <a className="catalog-name" id={'program-' + p.id} href={'/program/' + p.id}>{p.title}</a>
         {p.description && <p>{p.description}</p>}
         <div className="catalog-origin">
-          {p.sourceName} · {formatTime(p.asOf ?? p.checked.slice(0, 10))}
+          {p.sourceName} · <time dateTime={p.asOf ?? p.checked}>{formatTime(p.asOf ?? p.checked.slice(0, 10))}</time>
         </div>
         <div className="catalog-date">
           <Icon name="calendar_month" size={18} />
           <span data-state={p.status}>{p.statusText}</span>
-          {p.deadline && ' · ' + p.dateLabel}
+          {p.deadline && <> · <time dateTime={p.deadlineAt || p.deadline}>{p.dateLabel}</time></>}
         </div>
       </div>
       <div className="catalog-offer">
@@ -210,18 +213,19 @@ function CatalogRow({ program: p }: { program: Program }) {
             <Bookmark id={p.id} />
           </span>
         </div>
-        <a href={'/program/' + p.id} className="secondary" aria-label={'Подробнее — ' + p.title}>
+        <span className="secondary" aria-hidden="true">
           Подробнее <Icon name="arrow_forward" size={21} />
-        </a>
+        </span>
       </div>
     </article>
   )
 }
 
-export function Catalog({ query }: { query: URLSearchParams }) {
-  const saved = useSaved()
-  const { user } = useSession()
-  const { programs, regions: coverage, feeds } = useCatalog()
+export function selectCatalog(
+  { programs, regions: coverage }: CatalogState,
+  query: URLSearchParams,
+  saved: string[],
+) {
   const regions = [
     'Все регионы',
     'Вся Россия',
@@ -230,18 +234,7 @@ export function Catalog({ query }: { query: URLSearchParams }) {
       .sort((a, b) => a.localeCompare(b, 'ru')),
   ]
   const source = query.get('source') || ''
-  const [small, setSmall] = useState(() => window.matchMedia('(max-width:740px)').matches)
-  useEffect(() => {
-    const media = window.matchMedia('(max-width:740px)')
-    const resize = () => setSmall(media.matches)
-    media.addEventListener('change', resize)
-    return () => media.removeEventListener('change', resize)
-  }, [])
-  const search = query.get('q') ?? ''
-  const [text, setText] = useState(search)
-  const [open, setOpen] = useState(false)
-  useEffect(() => setText(search), [search])
-
+  const search = (query.get('q') ?? '').slice(0, 300)
   const onlySaved = query.get('saved') === '1'
   const region = Math.max(0, regions.indexOf(query.get('region') ?? ''))
   const sort = Math.max(
@@ -253,22 +246,6 @@ export function Catalog({ query }: { query: URLSearchParams }) {
   const min = query.get('min') ?? ''
   const max = query.get('max') ?? ''
   const invalidRange = Boolean(max) && Number(min) > Number(max)
-
-  function update(key: string, value: string | string[]) {
-    const next = new URLSearchParams(query)
-    next.delete(key)
-    next.delete('page')
-    for (const entry of Array.isArray(value) ? value : [value]) {
-      if (entry) next.append(key, entry)
-    }
-
-    navigate(catalogHref(next), true)
-  }
-
-  function clear() {
-    setText('')
-    navigate('/catalog' + (onlySaved ? '?saved=1' : ''), true)
-  }
 
   const results = searchPrograms(
     search,
@@ -291,17 +268,66 @@ export function Catalog({ query }: { query: URLSearchParams }) {
   if (sort === 1) results.sort((a, b) => (a.deadline || 'z').localeCompare(b.deadline || 'z'))
   if (sort === 2) results.sort((a, b) => (b.max ?? -1) - (a.max ?? -1))
   if (sort === 3) results.sort((a, b) => (a.max ?? Infinity) - (b.max ?? Infinity))
+  const breakdown = listedStatuses.flatMap(status => {
+    const count = results.filter(p => p.status === status).length
+    return count ? [states[status] + ' — ' + count.toLocaleString('ru-RU')] : []
+  })
   const emptySaved = onlySaved && saved.length === 0
   const requestedPage = Number(query.get('page') ?? 1)
   const pageCount = Math.ceil(results.length / pageSize) || 1
-  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0
-    ? Math.min(requestedPage, pageCount)
-    : 1
+  const invalidPage = !Number.isSafeInteger(requestedPage) || requestedPage < 1 ||
+    (query.has('page') && String(requestedPage) !== query.get('page')) ||
+    (!onlySaved && requestedPage > pageCount)
+  const invalid = invalidPage || Boolean(query.get('region') && !region)
+  const page = invalid ? 1 : Math.min(requestedPage, pageCount)
   const offset = (page - 1) * pageSize
-  const showBrowse = ![...query.keys()].some((key) => key !== 'page')
-  const listedRegions = showBrowse
-    ? new Set(programs.filter((p) => listedStatuses.includes(p.status)).flatMap((p) => p.regions))
-    : null
+  return {
+    heading: catalogHeading(query, region ? regions[region] : null),
+    invalid, page, pageCount, offset, total: results.length,
+    breakdown: !source && !onlySaved && !selectedStates.length ? breakdown.join(' · ') : '',
+    current: results.slice(offset, offset + pageSize),
+    regions, region, sort, selectedKinds, selectedStates, min, max, invalidRange,
+    onlySaved, emptySaved, source, search,
+  }
+}
+
+export function Catalog({ query, selection }: {
+  query: URLSearchParams
+  selection: ReturnType<typeof selectCatalog>
+}) {
+  const { user } = useSession()
+  const { programs, feeds } = useCatalog()
+  const {
+    heading, page, pageCount, total, breakdown, current, regions, region, sort, selectedKinds, selectedStates,
+    min, max, invalidRange, onlySaved, emptySaved, source, search,
+  } = selection
+  const listedRegions = new Set(programs.filter((p) => listedStatuses.includes(p.status)).flatMap((p) => p.regions))
+  const [small, setSmall] = useState(() => !import.meta.env.SSR && window.matchMedia('(max-width:740px)').matches)
+  useEffect(() => {
+    const media = window.matchMedia('(max-width:740px)')
+    const resize = () => setSmall(media.matches)
+    media.addEventListener('change', resize)
+    return () => media.removeEventListener('change', resize)
+  }, [])
+  const [text, setText] = useState(search)
+  const [open, setOpen] = useState(false)
+  useEffect(() => setText(search), [search])
+
+  function update(key: string, value: string | string[]) {
+    const next = new URLSearchParams(query)
+    next.delete(key)
+    next.delete('page')
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (entry) next.append(key, entry)
+    }
+
+    navigate(catalogHref(next), true)
+  }
+
+  function clear() {
+    setText('')
+    navigate('/catalog' + (onlySaved ? '?saved=1' : ''), true)
+  }
 
   function pageHref(index: number) {
     const next = new URLSearchParams(query)
@@ -313,7 +339,7 @@ export function Catalog({ query }: { query: URLSearchParams }) {
   return (
     <main className="container catalog">
       <div className="catalog-heading">
-        <h1>{catalogHeading(query, region ? regions[region] : null)}</h1>
+        <h1>{heading}</h1>
         {onlySaved && (
           <a href="/catalog">
             Все программы <Icon name="arrow_forward" size={20} />
@@ -338,6 +364,7 @@ export function Catalog({ query }: { query: URLSearchParams }) {
       </div>
       <form
         className="catalog-search"
+        action="/catalog"
         role="search"
         onSubmit={(event) => {
           event.preventDefault()
@@ -349,8 +376,10 @@ export function Catalog({ query }: { query: URLSearchParams }) {
           <input
             aria-label="Поиск программ"
             type="search"
+            name="q"
+            maxLength={300}
             value={text}
-            placeholder={small ? 'Название или цель' : 'Название программы или цель финансирования'}
+            placeholder={small || import.meta.env.SSR ? 'Название или цель' : 'Название программы или цель финансирования'}
             onChange={(event) => {
               setText(event.target.value)
               if (!event.target.value && search) update('q', '')
@@ -361,6 +390,7 @@ export function Catalog({ query }: { query: URLSearchParams }) {
           <Icon name="location_on" size={21} />
           <Select
             label="Регион"
+            name="region"
             choices={regions}
             value={region}
             onChange={(i) => update('region', i ? regions[i] : '')}
@@ -372,9 +402,9 @@ export function Catalog({ query }: { query: URLSearchParams }) {
       </form>
       <div className="catalog-body">
         <aside className="catalog-filters">
-          <h2>
+          <strong className="filter-label">
             Фильтры <Icon name="tune" size={23} />
-          </h2>
+          </strong>
           <button
             type="button"
             className="catalog-toggle"
@@ -426,13 +456,13 @@ export function Catalog({ query }: { query: URLSearchParams }) {
               Сбросить фильтры
             </button>
             <button className="primary" onClick={() => setOpen(false)}>
-              Показать результаты ({results.length})
+              Показать результаты ({total})
             </button>
           </div>
         </aside>
         <section className="catalog-results" aria-label="Результаты поиска">
           <div className="catalog-toolbar">
-            <h2 aria-live="polite">{countLabel(results.length)}</h2>
+            <h2 aria-live="polite">{countLabel(total)}</h2>
             <div>
               <Icon name="sort" size={22} />
               <Select
@@ -443,8 +473,9 @@ export function Catalog({ query }: { query: URLSearchParams }) {
               />
             </div>
           </div>
-          {results.slice(offset, offset + pageSize).map((p) => (
-            <CatalogRow program={p} key={p.id} />
+          {breakdown && <p className="catalog-breakdown">{breakdown}</p>}
+          {current.map((p, i) => (
+            <CatalogRow program={p} key={p.id} lazy={i > 2} />
           ))}
           {pageCount > 1 && (
             <nav className="catalog-pagination" aria-label="Страницы каталога">
@@ -461,10 +492,10 @@ export function Catalog({ query }: { query: URLSearchParams }) {
               )}
             </nav>
           )}
-          {!results.length && (
+          {!total && (
             <div className="catalog-empty">
               <Icon name={emptySaved ? 'bookmark_border' : 'search_off'} size={38} />
-              <h3>{emptySaved ? 'Здесь пока нет программ' : 'Программы не найдены'}</h3>
+              <strong className="empty-title">{emptySaved ? 'Здесь пока нет программ' : 'Программы не найдены'}</strong>
               <p>
                 {emptySaved
                   ? 'Нажмите на закладку в карточке программы, чтобы сохранить её.'
@@ -483,9 +514,7 @@ export function Catalog({ query }: { query: URLSearchParams }) {
           )}
         </section>
       </div>
-      {listedRegions && (
-        <CatalogBrowse regions={regions.filter((name) => listedRegions.has(name))} />
-      )}
+      <CatalogBrowse regions={regions.filter((name) => listedRegions.has(name))} />
     </main>
   )
 }

@@ -70,9 +70,18 @@
 }
 .auth-intro {
   color: var(--account-muted);
+  font-size: 16px;
+  font-weight: 400;
   line-height: 1.5;
   margin: 12px 0 28px;
+  overflow-wrap: anywhere;
   text-wrap: pretty;
+}
+.auth-subtitle,
+.auth-resend {
+  font-size: 17px;
+  font-weight: 600;
+  margin-block: 16px 10px;
 }
 .auth-switch {
   margin-top: 24px;
@@ -109,10 +118,20 @@
   flex: none;
 }
 .auth-divider {
-  margin: 18px 0 4px;
-  text-align: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 14px;
   color: var(--account-muted);
+  font-weight: 500;
   font-size: 14px;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--account-line);
 }
 .auth-switch a {
   font-weight: 600;
@@ -373,7 +392,8 @@
 .account-settings section {
   padding: 30px;
 }
-.account-settings h2 {
+.account-settings-title {
+  display: block;
   margin-bottom: 23px;
   font-size: 26px;
   font-weight: 600;
@@ -495,7 +515,7 @@
   .account-banner {
     margin-top: 18px;
   }
-  .account-settings h2 {
+  .account-settings-title {
     font-size: 23px;
     margin-bottom: 18px;
   }

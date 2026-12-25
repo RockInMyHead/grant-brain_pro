@@ -253,15 +253,17 @@ function ApplicationForm({ program, existing }: { program: Program; existing?: A
                 </a>
               )}
             </div>
-            <h3>Заявитель</h3>
-            <p>{user?.name}</p>
-            {user?.company && <p>{user.company}</p>}
-            <p>{user?.email}</p>
+            <div className="apply-applicant">
+              <h3>Заявитель</h3>
+              <p>{user?.name}</p>
+              {user?.company && <p>{user.company}</p>}
+              <p>{user?.email}</p>
+            </div>
           </div>
         </aside>
       </div>
       <dialog ref={confirmDelete} className="apply-dialog" aria-labelledby="delete-heading">
-        <h2 id="delete-heading">Удалить черновик?</h2>
+        <strong id="delete-heading">Удалить черновик?</strong>
         <p>Восстановить черновик «{existing?.title}» после удаления не получится.</p>
         <div>
           <button type="button" className="secondary" onClick={() => confirmDelete.current?.close()}>
@@ -293,9 +295,8 @@ export function Apply({ program }: { program: Program }) {
         <section className="program-panel apply-unavailable">
           <Icon name="info" size={40} />
           <h1>Создание черновика недоступно</h1>
-          <p>
-            {program.statusText} · {program.title}
-          </p>
+          <h2>{program.title}</h2>
+          <h3>{program.statusText}</h3>
           <a href={'/program/' + program.id} className="secondary">
             К программе <Icon name="arrow_forward" size={20} />
           </a>

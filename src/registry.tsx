@@ -92,7 +92,7 @@ type Run = {
   removed: number
   message: string | null
 }
-type CatalogState = { programs: Program[]; feeds: Feed[]; regions: Region[]; runs: Run[] }
+export type CatalogState = { programs: Program[]; feeds: Feed[]; regions: Region[]; runs: Run[] }
 const CatalogContext = createContext<CatalogState | null>(null)
 export const formatTime = (value?: string | null) =>
   value
@@ -112,6 +112,16 @@ const price = (n: number) =>
       : n % 1e3 === 0
         ? n / 1e3 + ' тыс.'
         : n.toLocaleString('ru-RU')
+export function isWebAddress(value?: string): value is string {
+  if (!value) return false
+  try {
+    const url = new URL(value)
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password
+  } catch {
+    return false
+  }
+}
+
 function convert(p: RecordData, feed?: Feed): Program {
   const region = p.region || p.regions.join(', ') || 'Регион не указан'
   const amount = p.max ? 'до ' + price(p.max) + ' ₽' : ''
@@ -122,7 +132,12 @@ function convert(p: RecordData, feed?: Feed): Program {
     amount,
     region,
     description: p.description || '',
-    sourceUrl: p.sourceUrl ?? feed?.url ?? p.url,
+    sourceUrl: [p.sourceUrl, feed?.url, p.url].find(isWebAddress) ?? p.url,
+    official: p.official && isWebAddress(p.official.url) ? p.official : undefined,
+    details: p.details && isWebAddress(p.details.url) ? {
+      ...p.details,
+      links: p.details.links.filter(link => isWebAddress(link.url)),
+    } : undefined,
     secondary: !!feed?.secondary,
     sourceName: feed?.name ?? '',
     statusText: states[p.status],
@@ -130,8 +145,25 @@ function convert(p: RecordData, feed?: Feed): Program {
   }
 }
 const order: Status[] = ['open', 'upcoming', 'unknown', 'closed', 'stale', 'archived']
-export function CatalogProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<CatalogState | null>(null),
+type Snapshot = Omit<CatalogState, 'programs'> & { items: RecordData[] }
+
+// Both HTML and the interactive application derive the same order and labels from the registry.
+export function prepareCatalog({ items, feeds, regions, runs }: Snapshot): CatalogState {
+  const names = new Map(feeds.map((f) => [f.id, f]))
+  const programs = items.filter(p => isWebAddress(p.url)).map(p => convert(p, names.get(p.source)))
+  programs.sort(
+    (a, b) =>
+      order.indexOf(a.status) - order.indexOf(b.status) ||
+      Number(a.secondary) - Number(b.secondary) ||
+      (a.deadline || 'z').localeCompare(b.deadline || 'z') ||
+      Number(!!b.max) - Number(!!a.max) ||
+      a.title.length - b.title.length,
+  )
+  return { programs, feeds, regions: regions.sort((a, b) => a.name.localeCompare(b.name, 'ru')), runs }
+}
+
+export function CatalogProvider({ children, initial }: { children: ReactNode; initial?: CatalogState }) {
+  const [data, setData] = useState<CatalogState | null>(initial ?? null),
     [failed, setFailed] = useState(false)
   useEffect(() => {
     let active = true,
@@ -146,27 +178,9 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
           signal: AbortSignal.timeout(20000),
         })
         if (!response.ok) throw Error()
-        const { items, feeds, regions, runs } = (await response.json()) as Omit<
-          CatalogState,
-          'programs'
-        > & { items: RecordData[] }
-        const names = new Map(feeds.map((f) => [f.id, f]))
-        const programs = items.map((p) => convert(p, names.get(p.source)!))
-        programs.sort(
-          (a, b) =>
-            order.indexOf(a.status) - order.indexOf(b.status) ||
-            Number(a.secondary) - Number(b.secondary) ||
-            (a.deadline || 'z').localeCompare(b.deadline || 'z') ||
-            Number(!!b.max) - Number(!!a.max) ||
-            a.title.length - b.title.length,
-        )
+        const snapshot = await response.json()
         if (active) {
-          setData({
-            programs,
-            feeds,
-            regions: regions.sort((a, b) => a.name.localeCompare(b.name, 'ru')),
-            runs,
-          })
+          setData(prepareCatalog(snapshot))
           setFailed(false)
         }
         stamp = Date.now()
@@ -188,6 +202,11 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', refresh)
     }
   }, [])
+  if (!data && document.getElementById('initial-page')) {
+    return failed ? <div role="alert" className="session-warning">
+      Не удалось обновить каталог. <button onClick={() => location.reload()}>Повторить</button>
+    </div> : null
+  }
   if (!data)
     return (
       <main className="session-splash">

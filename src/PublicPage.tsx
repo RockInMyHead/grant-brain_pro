@@ -1,0 +1,226 @@
+import { useLayoutEffect, type ReactElement } from 'react'
+import { About } from './About'
+import { Catalog, countLabel, listedStatuses, selectCatalog, types } from './Catalog'
+import { Home } from './Home'
+import { ProgramDetail } from './Programs'
+import { sky, type CatalogState, type Program } from './shared'
+import welcome from './home-content.json'
+
+type Metadata = {
+  title: string
+  description?: string
+  canonical?: string
+  indexable?: boolean
+  schema?: 'WebSite' | 'CollectionPage' | 'WebPage' | 'AboutPage'
+  breadcrumbs?: string[]
+  selection?: ReturnType<typeof selectCatalog>
+  program?: Program
+}
+type Page = Metadata & { content: ReactElement; status?: number }
+type MetaProps = { page: Metadata; origin: string }
+
+export const missingPage: Page = {
+  status: 404,
+  title: 'Страница не найдена | Grantbrain',
+  content: (
+    <main className="container not-found">
+      <h1>Страница не найдена</h1>
+      <h2>Как найти программу?</h2>
+      <p>Проверьте адрес или найдите программу по названию в каталоге.</p>
+      <h3>Разделы Grantbrain</h3>
+      <nav><a href="/catalog">Каталог мер поддержки</a> · <a href="/">Главная</a></nav>
+    </main>
+  ),
+}
+
+const tracking = /^(utm_[a-z_]+|yclid|gclid|gbraid|wbraid|fbclid|ysclid)$/
+const plain = (value: string) => value.replace(/\s+/g, ' ').trim()
+function shorten(value: string, size = 160) {
+  const text = plain(value)
+  return text.length > size ? text.slice(0, size - 1).replace(/\s+\S*$/, '') + '…' : text
+}
+export function indexableProgram(p: Program) {
+  if (!listedStatuses.includes(p.status)) return false
+  const d = p.details
+  if (d && (d.overview || d.eligibility || d.terms || d.uses || d.documents ||
+    d.stages.length || d.links.some(link => link.url !== d.url))) return true
+  return !p.secondary && (Boolean(p.max || p.start || p.deadline) || plain(p.description).length >= 90)
+}
+
+function catalogPage(query: URLSearchParams, data: CatalogState, saved: string[]): Page {
+  if (import.meta.env.SSR && query.get('saved') === '1') return {
+    title: 'Избранное | Grantbrain',
+    content: (
+      <main className="container not-found">
+        <h1>Избранное</h1>
+        <h2>Сохранённые программы</h2>
+        <p><a href="/#/login?next=%2Fcatalog%3Fsaved%3D1">Войти в личный кабинет</a></p>
+        <h3>Как добавить программу?</h3>
+        <p>Откройте <a href="/catalog">каталог</a> и нажмите на закладку рядом с названием программы.</p>
+      </main>
+    ),
+  }
+  const selection = selectCatalog(data, query, saved)
+  if (selection.invalid) return missingPage
+  const { heading, region, regions, selectedKinds, page, total, breakdown } = selection
+  const params = new URLSearchParams()
+  if (region) params.set('region', regions[region])
+  const kind = selectedKinds[0]
+  if (types.some((_, i) => String(i) === kind)) params.set('kind', kind)
+  if (page > 1) params.set('page', String(page))
+  const landing = [...query.keys()].every(key => ['region', 'kind', 'page'].includes(key) || tracking.test(key)) &&
+    ['page', 'region', 'kind'].every(key => query.getAll(key).length <= 1) &&
+    (!query.has('kind') || params.has('kind')) && (!query.has('region') || params.has('region')) &&
+    !(region && kind)
+  const suffix = page > 1 ? ' · страница ' + page : ''
+  return {
+    title: heading + suffix + ' | Grantbrain',
+    description: shorten(heading + suffix + '. В подборке ' + countLabel(total) + '. ' +
+      (breakdown ? breakdown + '. ' : '') + 'Суммы, сроки, условия и документы организаторов.'),
+    canonical: landing ? '/catalog' + (params.size ? '?' + params : '') : undefined,
+    indexable: landing && (region || kind ? total >= 3 : total > 0),
+    schema: 'CollectionPage',
+    breadcrumbs: [heading],
+    selection,
+    content: <Catalog query={query} selection={selection} />,
+  }
+}
+
+function programPage(p: Program): Page {
+  const deadline = p.deadline && new Date(p.deadline).toLocaleDateString('ru-RU', { timeZone: 'Europe/Moscow' })
+  // Keep the distinctive quoted name when a long operator prefix would push it out of the title.
+  const title = plain(p.title)
+  const quoted = title.match(/«[^»]+»/)?.[0]
+  const name = quoted && !shorten(title, 85).includes(quoted)
+    ? shorten(quoted, 85) + ' · ' + p.type
+    : shorten(title, 85)
+  const region = p.region !== 'Регион не указан' && !name.includes(p.region) ? shorten(p.region, 42) : ''
+  const facts = [name, region, p.amount, p.statusText, deadline && 'до ' + deadline].filter(Boolean)
+  const detail = p.details?.overview || p.details?.eligibility || p.description || p.indexSummary
+  if (detail && plain(detail) !== title && !detail.startsWith('Оператор —')) facts.push(detail)
+  return {
+    title: [name, region].filter(Boolean).join(' · ') + ' | Grantbrain',
+    description: shorten(facts.join(' · ')),
+    canonical: '/program/' + p.id,
+    schema: 'WebPage',
+    indexable: indexableProgram(p),
+    breadcrumbs: ['Каталог программ', p.title],
+    program: p,
+    content: <ProgramDetail program={p} />,
+  }
+}
+
+// Only public paths are resolved here. User profiles, drafts and admin data stay client-side.
+export function resolvePage(path: string, query: URLSearchParams, data: CatalogState, saved: string[]): Page {
+  if (path === '/') return {
+    title: 'Гранты, субсидии и займы для бизнеса в России | Grantbrain',
+    description: 'Найдите гранты, субсидии, льготные займы и акселераторы для бизнеса в России. Фильтры по регионам и ссылки на условия и документы организаторов.',
+    canonical: '/',
+    schema: 'WebSite',
+    content: <Home />,
+  }
+  if (path === '/about') return {
+    title: 'Как работает Grantbrain — источники и проверка мер поддержки',
+    description: 'Как Grantbrain проверяет официальные источники, что значат статусы приёма заявок и где найти актуальные условия грантов и субсидий для бизнеса.',
+    canonical: '/about',
+    schema: 'AboutPage',
+    breadcrumbs: ['Как работает Grantbrain'],
+    content: <About />,
+  }
+  if (path === '/catalog') return catalogPage(query, data, saved)
+  if (/^\/program\/[a-z0-9-]+$/.test(path)) {
+    const p = data.programs.find(item => item.id === path.slice('/program/'.length))
+    if (p) return programPage(p)
+  }
+  return missingPage
+}
+
+export function robotsFor(page: Metadata, origin: string) {
+  return origin && page.canonical && page.indexable !== false ? 'index,follow' : 'noindex,follow'
+}
+
+export function PageHead({ page, origin }: MetaProps) {
+  const { title, description, canonical } = page
+  const url = origin && canonical ? origin + canonical : ''
+  const initial = import.meta.env.SSR ? { 'data-initial-head': '' } : {}
+  return <>
+    <title {...initial}>{title}</title>
+    <meta {...initial} name="robots" content={robotsFor(page, origin)} />
+    {description && <>
+      <meta {...initial} name="description" content={description} />
+      <meta {...initial} property="og:title" content={title} />
+      <meta {...initial} property="og:description" content={description} />
+      <meta {...initial} property="og:type" content="website" />
+      <meta {...initial} property="og:site_name" content="Grantbrain" />
+      <meta {...initial} property="og:locale" content="ru_RU" />
+    </>}
+    {url && <>
+      <link {...initial} rel="canonical" href={url} />
+      <meta {...initial} property="og:url" content={url} />
+      <meta {...initial} property="og:image" content={origin + sky} />
+    </>}
+  </>
+}
+
+export function PageSchema({ page, origin }: MetaProps) {
+  if (robotsFor(page, origin) !== 'index,follow' || !page.schema) return null
+  const { schema, title, description, breadcrumbs, selection, program } = page
+  const url = origin + page.canonical
+  const site = { '@type': 'WebSite', name: 'Grantbrain', url: origin + '/' }
+  const entity: Record<string, unknown> = {
+    '@type': schema, url, name: schema === 'WebSite' ? 'Grantbrain' : title, description, inLanguage: 'ru',
+  }
+  if (schema !== 'WebSite') entity.isPartOf = site
+  if (schema === 'WebSite') {
+    entity.hasPart = welcome.questions.map(([question, answer]) => ({
+      '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer },
+    }))
+  }
+  if (selection) {
+    entity.mainEntity = {
+      '@type': 'ItemList', name: selection.heading, numberOfItems: selection.total,
+      itemListElement: selection.current.map((p, i) => ({
+        '@type': 'ListItem', position: selection.offset + i + 1, name: p.title,
+        url: origin + '/program/' + p.id,
+      })),
+    }
+  }
+  if (program) {
+    const p = program
+    entity.name = p.title
+    entity.headline = p.title
+    entity.about = { '@type': 'Thing', name: p.title }
+    if (p.regions.length) entity.spatialCoverage = p.regions.map(name => ({ '@type': 'Place', name }))
+    if (Number.isFinite(Date.parse(p.updated))) entity.dateModified = p.updated
+    entity.citation = [...new Set([
+      p.official?.url, p.details?.url, !p.secondary && p.url,
+      ...(p.details?.links.map(link => link.url) ?? []),
+    ].filter(Boolean))]
+  }
+  const graph = [entity]
+  if (breadcrumbs?.length) graph.push({
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Главная', item: origin + '/' },
+      ...breadcrumbs.map((name, i) => ({
+        '@type': 'ListItem', position: i + 2, name,
+        item: i === breadcrumbs.length - 1 ? url : origin + '/catalog',
+      })),
+    ],
+  })
+  // A registry entry can contain markup. Prevent it from terminating the JSON script.
+  const json = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c')
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />
+}
+
+export function PageMetadata(props: MetaProps) {
+  // Keep the complete server document until both client providers are ready.
+  useLayoutEffect(() => {
+    document.getElementById('initial-page')?.remove()
+    document.head.querySelectorAll('[data-initial-head]').forEach(node => node.remove())
+  }, [])
+  return <>
+    <PageHead {...props} />
+    <PageSchema {...props} />
+  </>
+}

@@ -20,10 +20,16 @@
   letter-spacing: -0.03em;
   font-weight: 600;
 }
-.apply-unavailable p {
+.apply-unavailable h2,
+.apply-unavailable h3 {
+  max-width: min(100%, 680px);
+  overflow-wrap: anywhere;
+}
+.apply-unavailable h3 {
   color: var(--pg-sub);
+  font-size: 16px;
+  font-weight: 500;
   line-height: 1.45;
-  max-width: 680px;
 }
 .apply-unavailable > .gb-icon {
   color: var(--blue);
@@ -184,6 +190,11 @@
 .apply-dialog::backdrop {
   background: #0e1b3a70;
 }
+.apply-dialog strong {
+  font-size: clamp(21px, 3vw, 24px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
 .apply-dialog p {
   color: var(--pg-sub);
   font-weight: 400;
@@ -226,9 +237,25 @@
   .apply-summary p {
     margin-top: 0;
   }
-  .apply-summary h3,
-  .apply-summary h3 ~ p {
-    display: none;
+  .apply-applicant {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    border-top: 1px solid var(--pg-line);
+    margin-top: 10px;
+    padding-top: 12px;
+  }
+  .apply-applicant h3 {
+    font-size: 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .apply-applicant p {
+    font-size: 15px;
+    margin: 0;
   }
 }
 @media (max-width: 740px) {

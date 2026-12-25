@@ -87,8 +87,8 @@ export function Sources() {
           {!feeds.length && <p>Первая загрузка ещё не завершена.</p>}
         </div>
       </section>
-      <section>
-        <h2>Регионы России</h2>
+      <section aria-labelledby="source-regions-heading">
+        <h3 id="source-regions-heading">Регионы России</h3>
         <p>
           Адреса региональных операторов найдены для {regionsWithOperators} из {regions.length || '—'}{' '}
           регионов. Сайты проверены в {regionsChecked}, хотя бы один сайт ответил в {regionsReachable}.
@@ -127,8 +127,8 @@ export function Sources() {
           <p>{regions.length ? 'Регион не найден' : 'Обход регионов ещё не завершён.'}</p>
         )}
       </section>
-      <section>
-        <h2>Журнал проверок</h2>
+      <section aria-labelledby="source-runs-heading">
+        <strong className="source-runs-title" id="source-runs-heading">Журнал проверок</strong>
         <p>
           Изменения включают уточнения при разборе данных. Переход срока подачи отслеживается отдельно.
         </p>

@@ -61,7 +61,6 @@ export function start({
     db,
     origin,
     template: files.get('/index.html').data.toString('utf8'),
-    socialImage: [...files.keys()].find((path) => /^\/assets\/sky-[^/]+\.(png|webp)$/.test(path)),
   })
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -108,8 +107,15 @@ export function start({
       }
       const { code, type, body, robots } = page(path, new URLSearchParams(search), 'http://127.0.0.1:' + localPort)
       if (robots) res.setHeader('X-Robots-Tag', robots)
-      res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-cache' })
-      res.end(req.method === 'HEAD' ? undefined : body)
+      const compress = body.length > 4096 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')
+      res.writeHead(code, {
+        'Content-Type': type,
+        'Cache-Control': 'no-cache',
+        'Vary': 'Accept-Encoding',
+        ...(compress ? { 'Content-Encoding': 'gzip' } : {}),
+      })
+      if (req.method === 'HEAD') return res.end()
+      res.end(compress ? gzipSync(body, { level: 2 }) : body)
     } catch (e) {
       if (e instanceof HttpError) return json(res, e.status, { error: e.message })
       console.error('Server error', e.code ?? e.name)

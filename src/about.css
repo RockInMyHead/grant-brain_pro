@@ -39,14 +39,16 @@
   margin-top: clamp(34px, 5vw, 58px);
 }
 
-.about-section h2 {
+.about-section > :is(h2, h3, .about-title) {
+  display: block;
   margin-bottom: 16px;
   font-size: clamp(1.45rem, 3.5vw, 2.1rem);
   line-height: 1.2;
   letter-spacing: -.035em;
 }
 
-.about-section h3 {
+.about-label {
+  display: block;
   margin-bottom: 8px;
   font-size: 1.12rem;
   line-height: 1.35;

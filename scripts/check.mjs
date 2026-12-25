@@ -5,7 +5,8 @@ import { fixture } from './fixture.mjs'
 
 const adminEmail = 'alex@example.test'
 process.env.ADMIN_EMAILS = adminEmail
-const app = await fixture()
+const canonical = 'https://grantbrain.ru'
+const app = await fixture({ publicOrigin: canonical })
 let browser
 const errors = []
 try {
@@ -27,12 +28,42 @@ try {
   page.on('response', (r) => {
     if (r.status() >= 500) errors.push(r.status() + ' ' + r.url())
   })
+  async function checkPage(target) {
+    const info = await target.evaluate(() => ({
+      headings: [...document.querySelectorAll('h1,h2,h3')].map(node => [
+        node.localName, !!node.closest('body main'), node.checkVisibility(), !!node.innerText.trim(),
+      ]),
+      titles: document.head.querySelectorAll('title').length,
+      robots: [...document.head.querySelectorAll('meta[name=robots]')].map(tag => tag.content),
+      urls: [...document.head.querySelectorAll('link[rel=canonical]')].map(tag => tag.href),
+      schema: [...document.body.querySelectorAll('script[type="application/ld+json"]')]
+        .map(tag => JSON.parse(tag.textContent)['@graph'][0].url),
+    }))
+    const url = new URL(target.url())
+    assert.deepEqual(info.headings, ['h1', 'h2', 'h3'].map(tag => [tag, true, true, true]), url.href)
+    assert.equal(info.titles, 1, url.href)
+    assert.equal(info.robots.length, 1, url.href)
+    if (url.hash.startsWith('#/') || url.searchParams.has('q') || url.searchParams.has('saved')) {
+      assert.deepEqual(info.robots, ['noindex,follow'], url.href)
+      assert.deepEqual(info.urls, [], url.href)
+    }
+    if (info.robots[0] === 'index,follow') {
+      assert.deepEqual(info.urls, [canonical + url.pathname + url.search], url.href)
+      assert.deepEqual(info.schema, info.urls, url.href)
+    } else {
+      assert.deepEqual(info.schema, [], url.href)
+    }
+  }
+
   async function go(path, selector) {
     const publicRoute = !path || /^(catalog(?:\?|$)|program\/|about$)/.test(path)
     await page.goto(app.origin + (publicRoute ? '/' : '/#/') + path)
+    await $('#root main').waitFor()
     await $(selector).first().waitFor()
+    await checkPage(page)
   }
   async function capture(name) {
+    await checkPage(page)
     await page.evaluate(async () => {
       await Promise.all([...document.images].map((im) => {
         im.loading = 'eager'
@@ -42,7 +73,7 @@ try {
     })
     const width = page.viewportSize().width
     const overflows = await page.evaluate(() => {
-      const nodes = [document.documentElement, ...document.querySelectorAll('h1,h2,h3,button,a,p,dd')]
+      const nodes = [document.documentElement, ...document.querySelectorAll('h1,h2,h3,strong,button,a,p,dd')]
       return nodes
         .filter((n) => n.clientWidth && n.scrollWidth > n.clientWidth + 3)
         .map((n) => [n.tagName, n.className, n.scrollWidth, n.clientWidth])
@@ -63,6 +94,24 @@ try {
   const email = adminEmail,
     password = randomUUID(),
     replacement = randomUUID()
+  // A renderer that honours robots.txt cannot rely on either authenticated API request.
+  const bot = await browser.newPage({ userAgent: 'OAI-SearchBot' })
+  await bot.route('**/api/**', route => route.abort())
+  await bot.goto(app.origin + '/catalog')
+  await bot.locator('.session-warning').waitFor()
+  await checkPage(bot)
+  assert.equal(await bot.locator('#initial-page .catalog-row').count(), 18)
+  await bot.close()
+  const staticPage = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } })
+  await staticPage.goto(app.origin + '/')
+  await checkPage(staticPage)
+  await staticPage.locator('.welcome-kind a[href="/catalog?kind=0"]').click()
+  await staticPage.locator('.catalog-row').first().waitFor()
+  await checkPage(staticPage)
+  await staticPage.locator('.catalog-row a[href^="/program/"]').first().click()
+  await staticPage.locator('.program-conditions').waitFor()
+  await checkPage(staticPage)
+  await staticPage.close()
   await go('sources', '.catalog')
   assert.equal(await $('.sources-page').count(), 0)
   await go('about', '.about-page')
@@ -73,6 +122,17 @@ try {
   assert.equal(await $('.welcome-kind a[href="/catalog?kind=2"]').count(), 1)
   await capture('guest')
   await go('catalog', '.catalog-row')
+  // Changing filters without a reload must never leave the previous page's canonical or JSON-LD.
+  await $('.catalog-group label').first().click()
+  await page.waitForURL(url => url.search === '?kind=0')
+  await checkPage(page)
+  await $('.catalog-text input').fill('zzzzznoresultszzzzz')
+  await $('.catalog-search .primary').click()
+  await $('.catalog-empty').waitFor()
+  await checkPage(page)
+  await $('.catalog-empty button').click()
+  await $('.catalog-row').first().waitFor()
+  await checkPage(page)
   const picks = await $('.catalog-row').evaluateAll((cards) =>
     cards.slice(0, 3).map((card) => card.querySelector('a[href^="/program/"]')?.getAttribute('href')),
   )
@@ -108,12 +168,13 @@ try {
   await firstCard.locator('.gb-bookmark[aria-pressed=true]').waitFor()
   await $('a[href="#/catalog?saved=1"]').first().click()
   await firstRow.waitFor()
+  await checkPage(page)
   assert.equal(await $('.catalog-row').count(), 1)
   await firstRow
     .locator('a[href="' + picks[0] + '"]')
     .first()
     .click()
-  await $('[data-program="' + first.id + '"]').waitFor()
+  await $('#root [data-program="' + first.id + '"]').waitFor()
   assert.equal(await $('.program-conditions a.program-link').first().getAttribute('href'), first.url)
   await $('.program-deadline a[href="#/apply/' + first.id + '"]').click()
   await $('.apply-form [name=title]').fill('Лаборатория материалов')
@@ -134,15 +195,20 @@ try {
   const firstResult = await $('.catalog-row a[href^="/program/"]').first().getAttribute('href')
   await $('.catalog-pagination a[rel=next]').click()
   await page.waitForURL((url) => url.pathname === '/catalog' && url.searchParams.get('page') === '2')
-  await $('.catalog-row').first().waitFor()
+  await $('#root .catalog-row').first().waitFor()
+  await checkPage(page)
   assert.notEqual(await $('.catalog-row a[href^="/program/"]').first().getAttribute('href'), firstResult)
   await page.goto(app.origin + '/#/catalog?kind=3')
   await page.waitForURL((url) => url.pathname === '/catalog' && url.search === '?kind=3' && !url.hash)
+  await $('#root .catalog-row').first().waitFor()
+  await checkPage(page)
   const accelerators = await $('.catalog-row a[href^="/program/"]').evaluateAll((links) =>
     links.map((link) => link.getAttribute('href')),
   )
   assert(accelerators.length)
   for (const href of accelerators) assert.equal(lookup(href).type, 'Акселератор')
+  await go('admin', '.admin-denied')
+  await go('confirmation', '.sources-page')
   await go('sources', '.sources-page')
   const sample = items.find(
     (p) => p.source === 'gisp-index' && p.region && p.region !== 'Вся Россия' && canStart(p),
@@ -191,6 +257,8 @@ try {
   await $('[name=confirm-delete]').click()
   await $('.applications-empty').waitFor()
   await $('.user-toggle').click()
+  await $('.dropdown .signout').waitFor()
+  await checkPage(page)
   await $('.dropdown .signout').click()
   await $('.home').waitFor()
   await go('account', '.auth-shell')
@@ -225,7 +293,9 @@ try {
   await $('.catalog-row a[href="' + picks[1] + '"]')
     .first()
     .waitFor()
-  assert.equal(await $('.catalog-row h3').first().textContent(), target.title)
+  await $('#root .catalog-row').first().waitFor()
+  await checkPage(page)
+  assert.equal(await $('.catalog-row .catalog-name').first().textContent(), target.title)
   assert.equal(new URL(page.url()).searchParams.get('q'), target.title)
   console.log('Browser flows passed')
 } finally {

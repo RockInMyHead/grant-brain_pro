@@ -66,13 +66,13 @@ export function Home() {
       </aside>}
 
       <section className="welcome-section">
-        <header><h2>Поддержка по задачам</h2><Action>Весь каталог</Action></header>
+        <header><h2 className="welcome-title">Поддержка по задачам</h2><Action>Весь каталог</Action></header>
         <div className="welcome-topics">
           {content.topics.map(([title, description, tag, query, art]) => (
             <article key={title} className="welcome-topic">
               <div className="welcome-topic-art"><Artwork index={Number(art)} /><span>{tag}</span></div>
               <div className="welcome-card-copy">
-                <h3>{title}</h3><p>{description}</p>
+                <strong className="welcome-subtitle">{title}</strong><p>{description}</p>
                 <a href={catalog('q', String(query))}>Смотреть подборку <Icon name="arrow_forward" size={17} /></a>
               </div>
             </article>
@@ -81,13 +81,13 @@ export function Home() {
       </section>
 
       <section className="welcome-section">
-        <header><h2>Виды поддержки</h2><Action>Весь каталог</Action></header>
+        <header><h3 className="welcome-title">Виды поддержки</h3><Action>Весь каталог</Action></header>
         <div className="welcome-kinds">
           {content.kinds.map(([title, description, label], i) => (
             <article key={title} className="welcome-kind">
               <img src={kindArt[i]} alt="" loading="lazy" />
               <div className="welcome-card-copy">
-                <h3>{title}</h3><p>{description}</p>
+                <strong className="welcome-subtitle">{title}</strong><p>{description}</p>
                 <a aria-label={label} href={catalog('kind', String(i))}>{label}<Icon name="arrow_forward" size={17} /></a>
               </div>
             </article>
@@ -95,8 +95,8 @@ export function Home() {
         </div>
       </section>
 
-      <section className="welcome-regions">
-        <header><div><h2>Поддержка в вашем регионе</h2><p>Найдите местные и федеральные программы для своего бизнеса.</p></div>
+      <section className="welcome-regions" aria-labelledby="welcome-regions-title">
+        <header><div><strong className="welcome-title" id="welcome-regions-title">Поддержка в вашем регионе</strong><p>Найдите местные и федеральные программы для своего бизнеса.</p></div>
           {regions.length > 0 && <p className="welcome-count"><strong>{regions.length} регионов</strong>в каталоге Grantbrain</p>}
         </header>
         <div className="welcome-chips">
@@ -106,24 +106,24 @@ export function Home() {
       </section>
 
       {!!examples.length && <section className="welcome-mobile welcome-examples">
-        <h2>Примеры программ</h2><p>Условия и сроки приёма уточняйте на сайте организатора.</p>
+        <strong className="welcome-title">Примеры программ</strong><p>Условия и сроки приёма уточняйте на сайте организатора.</p>
         {examples.map(p => <article key={p.id} className="welcome-card-copy">
-          <span>{p.type}</span><h3><a href={'/program/' + p.id}>{p.title}</a></h3><p>{p.region}</p>
+          <span>{p.type}</span><strong className="welcome-subtitle"><a href={'/program/' + p.id}>{p.title}</a></strong><p>{p.region}</p>
           <p>{p.details?.operator || p.sourceName}</p>
           <a href={p.details?.url || p.official?.url || p.url}>Сайт организатора <Icon name="arrow_forward" size={17} /></a>
         </article>)}
       </section>}
 
-      <section className="welcome-flow">
+      <section className="welcome-flow" aria-labelledby="welcome-steps-title">
         <div>
-          <h2>От поиска <em>до заявки</em></h2>
+          <strong className="welcome-title" id="welcome-steps-title">От поиска <em>до заявки</em></strong>
           <ol>{content.steps.map(([title, description], index) =>
-            <li key={title}><span aria-hidden="true">{index + 1}</span><div><h3>{title}</h3><p>{description}</p></div></li>,
+            <li key={title}><span aria-hidden="true">{index + 1}</span><div><strong className="welcome-subtitle">{title}</strong><p>{description}</p></div></li>,
           )}</ol>
           <Action>Перейти в каталог</Action>
         </div>
         <div className="welcome-checks"><div>
-          <h3>Перед подачей</h3><p>Сверьте пункты в положении об отборе.</p>
+          <strong className="welcome-subtitle">Перед подачей</strong><p>Сверьте пункты в положении об отборе.</p>
           <ul>{content.checks.map(([title, description], index) =>
             <li key={title}><Icon name={checkIcons[index]} size={18} /><div><strong>{title}</strong><p>{description}</p></div></li>,
           )}</ul>
@@ -131,38 +131,39 @@ export function Home() {
       </section>
 
       <section className="welcome-mobile welcome-sources">
-        <h2>Откуда сведения</h2><p>В карточке видны источник и дата проверки, а срок подачи указан отдельно.</p>
+        <strong className="welcome-title">Откуда сведения</strong><p>В карточке видны источник и дата проверки, а срок подачи указан отдельно.</p>
         <div>{content.sources.map(([name, description, label, url], index) =>
           <article key={name}><Icon name={index === 0 ? 'verified' : 'info'} size={20} />
-            <div><h3>{name}</h3><p>{description}</p><a href={url}>{label}</a></div>
+            <div><strong className="welcome-subtitle">{name}</strong><p>{description}</p><a href={url}>{label}</a></div>
           </article>,
         )}</div>
       </section>
 
       <section className="welcome-mobile welcome-account">
-        <strong>Личный кабинет</strong><h2>От избранного к черновику</h2>
+        <strong>Личный кабинет</strong><strong className="welcome-title">От избранного к черновику</strong>
         <p>Сохраняйте подходящие программы и возвращайтесь к черновикам в удобное время.</p>
         <Action href="#/account">Войти в кабинет</Action>
         <div>
           <nav aria-label="Разделы кабинета"><a href="#/catalog?saved=1">Избранное</a><a href="#/applications">Черновики</a></nav>
-          {cabinetExample && <article><h3><a href={'/program/' + cabinetExample.id}>{cabinetExample.title}</a></h3><p>{cabinetExample.type} · {cabinetExample.region}</p></article>}
+          {cabinetExample && <article><strong className="welcome-subtitle"><a href={'/program/' + cabinetExample.id}>{cabinetExample.title}</a></strong><p>{cabinetExample.type} · {cabinetExample.region}</p></article>}
           <a href="/catalog"><Icon name="assignment" size={17} /> Подобрать программу для черновика</a>
         </div>
       </section>
 
       <section className="welcome-end">
-        <div className="welcome-faq"><h2>Частые вопросы</h2>
+        <section className="welcome-faq" aria-labelledby="welcome-faq-title"><strong className="welcome-title" id="welcome-faq-title">Частые вопросы</strong>
           <dl>{content.questions.map(([question, answer]) => <div key={question}><dt>{question}</dt><dd>{answer}</dd></div>)}</dl>
-        </div>
+        </section>
         <aside className="welcome-next">
           <div><img src={sky} alt="" loading="lazy" /></div>
-          <h2>Найдите поддержку<br />для своего бизнеса</h2>
+          <strong className="welcome-title">Найдите поддержку<br />для своего бизнеса</strong>
           <p>Начните с региона или задачи.</p><Action>Открыть каталог</Action>
         </aside>
       </section>
 
       <footer className="welcome-footer">
         <a className="brand" href="/"><img src={logo} alt="" />Grantbrain</a>
+        <a href="/about">Как работает Grantbrain</a>
         <a href="/catalog">Каталог мер поддержки</a>
       </footer>
     </main>

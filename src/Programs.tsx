@@ -61,6 +61,7 @@ function ProgramSource({ program }: { program: Program }) {
     evidence &&
     !program.title.startsWith(evidence) &&
     !description?.includes(evidence) &&
+    !details?.overview?.includes(evidence) &&
     !program.period?.includes(evidence) &&
     !indexSummary?.includes(evidence)
   return (
@@ -70,11 +71,11 @@ function ProgramSource({ program }: { program: Program }) {
       {details?.operator ? (
         <p>Оператор — {details.operator}</p>
       ) : (
-        description && description !== program.title && <p>{description}</p>
+        description && description !== program.title && description !== details?.overview && <p>{description}</p>
       )}
       {!!details?.stages.length && (
         <div className="program-facts">
-          <h3>Финансирование по этапам</h3>
+          <strong className="program-label">Финансирование по этапам</strong>
           {details.asOf && (
             <p>
               Лимиты из публикации от <DateLabel value={details.asOf} />. Условия следующего набора
@@ -94,25 +95,25 @@ function ProgramSource({ program }: { program: Program }) {
       )}
       {details?.eligibility && (
         <div className="program-facts">
-          <h3>Кто может подать заявку</h3>
+          <strong className="program-label">Кто может подать заявку</strong>
           <p>{details.eligibility}</p>
         </div>
       )}
       {details?.terms && (
         <div className="program-facts">
-          <h3>Условия финансирования</h3>
+          <strong className="program-label">Условия финансирования</strong>
           <p>{details.terms}</p>
         </div>
       )}
       {details?.uses && (
         <div className="program-facts">
-          <h3>На что можно получить поддержку</h3>
+          <strong className="program-label">На что можно получить поддержку</strong>
           <p>{details.uses}</p>
         </div>
       )}
       {details?.documents && (
         <div className="program-facts">
-          <h3>Какие документы нужны</h3>
+          <strong className="program-label">Какие документы нужны</strong>
           <p>{details.documents}</p>
         </div>
       )}
@@ -145,7 +146,7 @@ function ProgramSource({ program }: { program: Program }) {
       )}
       {indexSummary && (!details || !details.stages.length) && (
         <div className="program-facts">
-          <h3>Что указано в индексе</h3>
+          <strong className="program-label">Что указано в индексе</strong>
           <p>{indexSummary}</p>
         </div>
       )}
@@ -160,6 +161,7 @@ function ProgramSource({ program }: { program: Program }) {
       ) : (
         !details && <p>Сверьте условия участия и список документов на странице программы.</p>
       )}
+      {!details && <h3 className="program-links-title">Источники и условия подачи</h3>}
       {(!details || details.url !== program.url) && (
         <a className="program-link" href={program.url} target="_blank" rel="noopener noreferrer">
           {program.secondary ? 'Карточка в ГИСП' : 'Открыть первоисточник'}{' '}
@@ -171,7 +173,7 @@ function ProgramSource({ program }: { program: Program }) {
           <Icon name="description" size={23} />
         </div>
         <div>
-          <h3>
+          <strong className="program-label">
             {secondary ? (
               <a
                 className="program-link"
@@ -184,7 +186,7 @@ function ProgramSource({ program }: { program: Program }) {
             ) : (
               sourceName
             )}
-          </h3>
+          </strong>
           <p>
             {secondary ? 'Автоматическая проверка индекса' : 'Автоматическая проверка первоисточника'}
           </p>
@@ -198,6 +200,7 @@ function ProgramSource({ program }: { program: Program }) {
           )}
         </div>
       </div>
+      <a className="program-link" href="/about">Как проверяются сведения</a>
     </section>
   )
 }
@@ -218,11 +221,21 @@ export function ProgramDetail({ program }: { program: Program }) {
           <p className="program-accepting" data-state={program.status}>
             {program.statusText}
           </p>
-          {date && <h2 className={date.length > 45 ? 'program-window' : undefined}>{date}</h2>}
+          {date && (
+            <p className={'program-date' + (date.length > 45 ? ' program-window' : '')}>
+              {program.deadline ? <time dateTime={program.deadlineAt || program.deadline}>{date}</time> : date}
+            </p>
+          )}
           {program.period && program.period !== program.dateLabel && (
             <p className="program-period">{program.period}</p>
           )}
           <dl>
+            {!program.amount && (
+              <div>
+                <dt>Финансирование</dt>
+                <dd>{program.details?.stages.some(stage => stage.amount !== null) ? 'По этапам' : 'Сумма не указана'}</dd>
+              </div>
+            )}
             {program.start && (
               <div>
                 <dt>Начало приёма</dt>
@@ -302,7 +315,7 @@ function ApplicationCard({ item, program }: { item: Application; program?: Progr
   const link = '#/apply/' + item.programId
   const draft = item.status === 'draft'
   return (
-    <article className="program-panel application-card">
+    <article className="program-panel application-card" aria-labelledby={'application-' + item.id}>
       <div className="application-art">
         {program ? <Artwork compact index={program.index} /> : <Icon name="assignment" size={35} />}
       </div>
@@ -311,7 +324,9 @@ function ApplicationCard({ item, program }: { item: Application; program?: Progr
           <span data-status={item.status}>{draft ? 'Черновик' : 'Готова'}</span>№{' '}
           {String(item.id).padStart(4, '0')}
         </div>
-        <h2>{program ? <a href={link}>{item.title}</a> : item.title}</h2>
+        <strong className="application-title" id={'application-' + item.id}>
+          {program ? <a href={link}>{item.title}</a> : item.title}
+        </strong>
         <p>
           {program ? (
             <a className="application-program" href={'/program/' + program.id}>
@@ -376,13 +391,13 @@ export function Applications() {
               <span>
                 <Icon name="assignment" size={34} />
               </span>
-              <h2>
+              <strong className="applications-empty-title">
                 {filter === 'all'
                   ? 'У вас пока нет заявок'
                   : filter === 'draft'
                     ? 'Нет черновиков'
                     : 'Нет готовых заявок'}
-              </h2>
+              </strong>
               {applications.length ? (
                 <button className="secondary" type="button" onClick={() => setFilter('all')}>
                   Показать все заявки
@@ -406,10 +421,8 @@ export function Applications() {
             Здесь вы готовите описание проекта и сохраняете бюджет. Даже готовая заявка остаётся в
             Grantbrain.
           </p>
-          <p>
-            Для подачи откройте программу, перейдите по ссылке на первоисточник и следуйте инструкциям
-            организатора.
-          </p>
+          <h3>Отправка организатору</h3>
+          <p>Откройте программу, перейдите по ссылке на первоисточник и следуйте инструкциям организатора.</p>
         </aside>
       </div>
     </main>

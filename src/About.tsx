@@ -55,7 +55,7 @@ export function About() {
         <h2 id="about-sources-heading">Откуда берутся сведения</h2>
         <div className="about-sources">
           <article>
-            <h3>Официальные публикации</h3>
+            <strong className="about-label">Официальные публикации</strong>
             <p>
               Grantbrain проверяет сайты фондов, ведомств и региональных операторов. Если в публикации
               найдены сумма, условия, сроки или документы, они появляются в карточке со ссылкой на
@@ -64,7 +64,7 @@ export function About() {
             <a href="https://corpmsp.ru/support/organisations/reestroip/">Реестр Корпорации МСП</a>
           </article>
           <article>
-            <h3>Справочный индекс</h3>
+            <strong className="about-label">Справочный индекс</strong>
             <p>
               «Стыковка» публикует справочный индекс мер из Государственной информационной системы
               промышленности (ГИСП). Запись из индекса помогает найти программу. Для подтверждения
@@ -80,7 +80,7 @@ export function About() {
       </section>
 
       <section className="about-section" aria-labelledby="about-status-heading">
-        <h2 id="about-status-heading">Как читать статус приёма</h2>
+        <h3 id="about-status-heading">Как читать статус приёма</h3>
         <dl className="about-statuses">
           {statusDescriptions.map(([status, description]) => (
             <div key={status}>
@@ -92,7 +92,7 @@ export function About() {
       </section>
 
       <section className="about-section" aria-labelledby="about-regions-heading">
-        <h2 id="about-regions-heading">Какие регионы проверяются</h2>
+        <strong className="about-title" id="about-regions-heading">Какие регионы проверяются</strong>
         <p>
           В каталоге есть федеральные и региональные программы. Сбор идёт по всем регионам России.
           Если страница недоступна или организатор ещё не опубликовал условия, сведения в каталоге
@@ -124,11 +124,11 @@ export function About() {
       </section>
 
       <section className="about-section" aria-labelledby="about-apply-heading">
-        <h2 id="about-apply-heading">Как подать заявку на поддержку</h2>
+        <strong className="about-title" id="about-apply-heading">Как подать заявку на поддержку</strong>
         <ol className="about-steps">
           {steps.map((step) => (
             <li key={step.title}>
-              <h3>{step.title}</h3>
+              <strong className="about-label">{step.title}</strong>
               <p>{step.description}</p>
             </li>
           ))}

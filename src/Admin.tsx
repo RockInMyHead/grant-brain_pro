@@ -129,7 +129,7 @@ function Trend({ series, trackingSince }: Pick<Dashboard, 'series' | 'trackingSi
   return (
     <section className="admin-panel admin-chart" aria-labelledby="admin-chart-heading">
       <header>
-        <div><h2 id="admin-chart-heading">Динамика по дням</h2><p>Московское время</p></div>
+        <div><strong className="admin-panel-title" id="admin-chart-heading">Динамика по дням</strong><p>Московское время</p></div>
         <div className="admin-chart-legend">
           <span><i />Активные</span><span><i />Регистрации</span>
         </div>
@@ -181,7 +181,7 @@ function RecentActivity({ items }: { items: Activity[] }) {
   const [expanded, setExpanded] = useState(false)
   return (
     <section className="admin-panel admin-activity" aria-labelledby="admin-activity-heading">
-      <header><div><h2 id="admin-activity-heading">Последние события</h2><p>Действия пользователей за период</p></div><Icon name="schedule" size={20} /></header>
+      <header><div><strong className="admin-panel-title" id="admin-activity-heading">Последние события</strong><p>Действия пользователей за период</p></div><Icon name="schedule" size={20} /></header>
       {items.length ? (
         <>
           <ul>{items.slice(0, expanded ? undefined : 6).map(item => {
@@ -217,7 +217,7 @@ function Directory({ sectionRef }: { sectionRef: RefObject<HTMLElement | null> }
   return (
     <section className="admin-panel admin-users" ref={sectionRef} tabIndex={-1} aria-labelledby="admin-users-heading">
       <header>
-        <div><h2 id="admin-users-heading">Пользователи</h2><p>{data ? `Найдено: ${number.format(data.total)}` : 'Аккаунты Grantbrain'}</p></div>
+        <div><h3 className="admin-panel-title" id="admin-users-heading">Пользователи</h3><p>{data ? `Найдено: ${number.format(data.total)}` : 'Аккаунты Grantbrain'}</p></div>
         <form className="admin-user-filters" role="search" onSubmit={search}>
           <label className="admin-search"><Icon name="search" size={19} />
             <input type="search" aria-label="Поиск пользователей" placeholder="Имя, почта, компания, регион"
@@ -272,8 +272,15 @@ function Directory({ sectionRef }: { sectionRef: RefObject<HTMLElement | null> }
 
 export function AdminAccess({ children }: { children?: ReactNode }) {
   return <main className="container admin-denied"><h1>Доступ к админке ограничен</h1>
-    {children ?? <p>Панель доступна администраторам с подтверждённым доступом.</p>}
-    <a className="secondary" href="/">На главную</a>
+    {children ?? <>
+      <h2>Нужны права администратора</h2>
+      <p>Проверьте в личном кабинете, под каким адресом вы вошли.</p>
+    </>}
+    <h3>Другие разделы Grantbrain</h3>
+    <nav className="admin-access-actions" aria-label="Другие разделы Grantbrain">
+      <a className="secondary" href="#/account">Личный кабинет</a>
+      <a className="secondary" href="/">На главную</a>
+    </nav>
   </main>
 }
 
@@ -296,7 +303,8 @@ export function AdminVerification() {
     }
   }
   return <AdminAccess>
-    <p>Подтвердите эту сессию через письмо или войдите через Яндекс с адресом администратора.</p>
+    <h2>Подтвердите вход</h2>
+    <p>Перейдите по ссылке из письма или войдите через Яндекс с адресом администратора.</p>
     {sent && <p role="status">Письмо отправлено. Откройте ссылку из письма, чтобы войти в админку.</p>}
     {error && <p role="alert">{error}</p>}
     <div className="admin-access-actions">

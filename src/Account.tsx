@@ -199,10 +199,11 @@ export function Auth({ action, next }: { action: AuthAction; next: string }) {
           {pendingVerification ? (
             <>
               <h1>Проверьте почту</h1>
+              <h2 className="auth-subtitle">Подтверждение регистрации</h2>
               <p className="auth-intro">
-                Мы отправили письмо на {pendingVerification}. Откройте ссылку из письма, чтобы
-                подтвердить регистрацию.
+                Перейдите по ссылке в письме, которое мы отправили на {pendingVerification}.
               </p>
+              <h3 className="auth-resend">Письмо не пришло?</h3>
               {resendError && (
                 <p className="account-error" role="alert">
                   {resendError}
@@ -215,22 +216,27 @@ export function Auth({ action, next }: { action: AuthAction; next: string }) {
           ) : (
             <>
           <h1>{recover ? 'Новый пароль' : register ? 'Регистрация' : 'Вход в аккаунт'}</h1>
-          <p className="auth-intro">
+          <h2 className="auth-intro">
             {recover
-              ? 'Введите почту и одноразовый код, который вы сохранили в разделе «Безопасность» личного кабинета.'
-              : register
-                ? 'Создайте аккаунт для работы с заявками и избранным.'
-                : 'Войдите, чтобы открыть свои заявки и избранное.'}
-          </p>
+              ? 'Восстановление доступа по одноразовому коду'
+              : 'Доступ к заявкам и избранному'}
+          </h2>
           {oauthError && (
             <p className="account-error" role="alert">
               {oauthError}
             </p>
           )}
-          {!recover && (
+          {recover ? (
+            <>
+              <h3 className="auth-subtitle">Где найти код?</h3>
+              <p className="auth-intro">
+                Используйте код, который вы сохранили в разделе «Безопасность» личного кабинета.
+              </p>
+            </>
+          ) : (
             <>
               <YandexButton next={next} />
-              <p className="auth-divider">или</p>
+              <h3 className="auth-divider">{register ? 'Регистрация по почте' : 'Вход по почте'}</h3>
             </>
           )}
           <AccountForm
@@ -383,8 +389,8 @@ export function Account() {
         )}
       </nav>
       <div className="account-settings">
-        <section>
-          <h2>Данные профиля</h2>
+        <section aria-labelledby="account-profile-title">
+          <h3 id="account-profile-title" className="account-settings-title">Данные профиля</h3>
           <AccountForm action="/profile" label="Сохранить изменения">
             <label>
               Имя и фамилия
@@ -423,8 +429,8 @@ export function Account() {
             </label>
           </AccountForm>
         </section>
-        <section>
-          <h2>Безопасность</h2>
+        <section aria-labelledby="account-security-title">
+          <strong id="account-security-title" className="account-settings-title">Безопасность</strong>
           <AccountForm action="/password" label="Изменить пароль">
             <Password label="Текущий пароль" name="currentPassword" current />
             <Password label="Новый пароль" />

@@ -49,7 +49,7 @@
   margin-bottom: 26px;
 }
 .program-back:hover,
-.application-card h2 a:hover {
+.application-title a:hover {
   color: #2456ff;
 }
 .program-layout,
@@ -220,7 +220,8 @@
   align-items: flex-start;
   gap: 14px;
 }
-.program-source h3 {
+.program-source .program-label {
+  display: block;
   font-size: 17px;
   line-height: 1.35;
   font-weight: 600;
@@ -267,13 +268,14 @@
   flex: none;
   border-radius: 50%;
 }
-.program-deadline h2 {
+.program-deadline .program-date {
+  font-weight: 600;
   font-size: 29px;
   line-height: 1.2;
   letter-spacing: -0.038em;
   margin-top: 12px;
 }
-.program-deadline h2.program-window {
+.program-deadline .program-window {
   font-size: 20px;
   line-height: 1.45;
   letter-spacing: -0.02em;
@@ -415,8 +417,11 @@
   background: #e0f7ef;
   color: #09775f;
 }
-.application-card h2 {
+.application-title {
+  display: block;
   margin: 18px 0 8px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
   font-size: 26px;
   line-height: 34px;
   letter-spacing: -0.03em;
@@ -462,6 +467,12 @@
   overflow: hidden;
   padding: 0 27px 29px;
 }
+.application-guide h3 {
+  margin-top: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-size: 18px;
+}
 .application-sky {
   width: calc(100% + 56px);
   height: 130px;
@@ -505,6 +516,11 @@
   border-radius: 21px;
   background: #eef3ff;
   color: var(--blue);
+}
+.applications-empty-title {
+  font-size: clamp(21px, 3vw, 24px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 .applications-empty p {
   max-width: 408px;
@@ -643,7 +659,7 @@
     line-height: 16px;
     padding: 4px 8px;
   }
-  .application-card h2 {
+  .application-title {
     font-size: 19px;
     line-height: 1.17;
     margin: 0;
@@ -666,7 +682,14 @@
   border-top: 1px solid #e1e7f1;
 }
 
+.program-links-title {
+  margin-top: 20px;
+}
+
+.program-links-title,
+.program-facts .program-label,
 .program-facts h3 {
+  display: block;
   margin-bottom: 8px;
   font-size: 17px;
   font-weight: 600;

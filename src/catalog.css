@@ -6,7 +6,7 @@
 }
 .catalog-heading,
 .catalog-toolbar,
-.catalog-filters h2,
+.catalog-filters .filter-label,
 .catalog-offer,
 .catalog-offer > div {
   display: flex;
@@ -127,7 +127,7 @@
 .catalog-filters {
   padding: 23px 25px 24px;
 }
-.catalog-filters h2 {
+.catalog-filters .filter-label {
   font-size: 23px;
   font-weight: 600;
   line-height: 32px;
@@ -242,6 +242,13 @@
 .catalog-toolbar > div {
   color: var(--catalog-note);
 }
+.catalog-breakdown {
+  color: var(--catalog-note);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: -8px 0 19px;
+  text-wrap: pretty;
+}
 .catalog-row {
   position: relative;
   display: grid;
@@ -279,14 +286,17 @@
   flex-direction: column;
   padding-block: 1px 5px;
 }
-.catalog-summary h3 {
+.catalog-summary .catalog-name {
   margin: 10px 0 6px;
   font-size: 25px;
   line-height: 32px;
   font-weight: 600;
   letter-spacing: -0.03em;
 }
-.catalog-offer a::after {
+.catalog-row:has(.catalog-name:is(:hover, :focus-visible)) .secondary {
+  background: #e0eaff;
+}
+.catalog-name::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -369,7 +379,8 @@
   text-align: center;
   padding: 56px 24px;
 }
-.catalog-empty h3 {
+.catalog-empty .empty-title {
+  display: block;
   font-size: 23px;
   margin: 10px 0;
 }
@@ -400,7 +411,7 @@
   .catalog-offer .secondary {
     width: 100%;
   }
-  .catalog-summary h3 {
+  .catalog-summary .catalog-name {
     font-size: 22px;
     line-height: 1.2;
   }
@@ -424,7 +435,7 @@
     padding: 0 19px;
     border-radius: 17px;
   }
-  .catalog-filters h2,
+  .catalog-filters .filter-label,
   #catalog-filters {
     display: none;
   }
@@ -559,7 +570,7 @@
   .catalog-tags {
     padding-right: 26px;
   }
-  .catalog-summary h3 {
+  .catalog-summary .catalog-name {
     margin-block: 8px;
   }
 }
@@ -568,6 +579,9 @@
     grid-template-columns: 81px minmax(0, 1fr);
     gap: 11px 13px;
     padding: 15px;
+  }
+  .catalog-origin {
+    overflow-wrap: anywhere;
   }
   .catalog-summary {
     display: contents;
@@ -585,11 +599,12 @@
     padding-inline: 9px;
     min-height: 24px;
   }
-  .catalog-summary h3 {
+  .catalog-summary .catalog-name {
     margin: 0;
     font-size: 19px;
   }
   .catalog-summary p,
+  .catalog-origin,
   .catalog-date {
     margin: 0;
     grid-column: 1 / -1;
