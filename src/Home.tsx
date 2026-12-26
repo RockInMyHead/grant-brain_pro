@@ -31,10 +31,14 @@ export function Home({ children }: { children: ReactNode }) {
       <section className="welcome-hero">
         <div className="welcome-sky"><img src={sky} alt="" fetchPriority="high" /></div>
         <div className="welcome-lead">
-          <h1>Поддержка для бизнеса <em>по ИНН</em></h1>
+          <h1>Поддержка <em>для бизнеса</em></h1>
           <p>{content.intro}</p>
           {children}
-          <a className="welcome-catalog" href="/catalog">Открыть каталог без ИНН <Icon name="arrow_forward" size={17} /></a>
+          <div className="welcome-suggestions">
+            <a className="welcome-catalog" href="/catalog"><Icon name="search" size={16} /> Каталог без ИНН</a>
+            <span>Например</span>
+            {content.suggestions.map(([label, query]) => <a key={query} href={catalog('q', query)}>{label}</a>)}
+          </div>
         </div>
       </section>
 
@@ -134,7 +138,7 @@ export function Home({ children }: { children: ReactNode }) {
         <aside className="welcome-next">
           <div><img src={sky} alt="" loading="lazy" /></div>
           <strong className="welcome-title">Найдите поддержку<br />для своего бизнеса</strong>
-          <p>Введите ИНН компании или ИП для подбора программ.</p><Action href="/podbor">Подобрать по ИНН</Action>
+          <p>Начните с региона или задачи.</p><Action>Открыть каталог</Action>
         </aside>
       </section>
 

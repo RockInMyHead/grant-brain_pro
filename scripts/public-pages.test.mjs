@@ -160,7 +160,9 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
   }
   const { document: home, entity: website, html: homeHTML } = await crawl('/')
   assert.doesNotMatch(homeHTML, /мои заявки|черновик/iu)
-  assert.equal(home('main h1').text().replace(/\s+/gu, ' ').trim(), 'Поддержка для бизнеса по ИНН')
+  assert.equal(home('main h1').text(), 'Поддержка для бизнеса')
+  assert.equal(home('main h1 em').text(), 'для бизнеса')
+  assert.equal(home('.welcome-lead > p').text(), 'Найдите гранты, субсидии, льготные займы и акселераторы под вашу задачу.')
   assert.equal(home('.welcome-hero form.inn-form').length, 1)
   assert.equal(home('.welcome-hero [name=q], .welcome-hero [name=region]').length, 0)
   assert(home('.welcome-hero a[href="/catalog"]').length)
