@@ -364,6 +364,11 @@ export function Account() {
           <b>{saved.length}</b>
           <Icon name="arrow_forward" size={22} />
         </a>
+        <a href="/podbor">
+          <span><Icon name="auto_awesome" size={25} /></span>
+          <strong>Подбор по ИНН<small>Программы для вашего бизнеса</small></strong>
+          <Icon name="arrow_forward" size={22} />
+        </a>
         <a href={booking ? '#/confirmation' : '/journal'}>
           <span>
             <Icon name={booking ? 'videocam' : 'description'} size={26} />

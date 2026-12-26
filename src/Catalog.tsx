@@ -11,6 +11,7 @@ import {
   formatTime,
 } from './shared'
 import { programArt } from './program-art'
+import { offerInnSearch } from './inn-intent'
 import { navigate } from './routes'
 import './catalog.css'
 
@@ -179,7 +180,11 @@ function CheckGroup({
   )
 }
 
-function CatalogRow({ program: p, lazy }: { program: Program; lazy: boolean }) {
+export function CatalogRow({ program: p, lazy, match }: {
+  program: Program
+  lazy: boolean
+  match?: { reasons: string[]; checks: string[] }
+}) {
   const illustration = programIllustrations[`./assets/support/${programArt(p)}.webp`]
   return (
     <article className="catalog-row" aria-labelledby={'program-' + p.id}>
@@ -194,8 +199,15 @@ function CatalogRow({ program: p, lazy }: { program: Program; lazy: boolean }) {
             {p.region}
           </span>
         </div>
-        <a className="catalog-name" id={'program-' + p.id} href={'/program/' + p.id}>{p.title}</a>
-        {p.description && <p>{p.description}</p>}
+        <a className="catalog-name" id={'program-' + p.id} href={'/program/' + p.id}
+          target={match ? '_blank' : undefined} rel={match ? 'noopener' : undefined}>{p.title}</a>
+        {match ? (
+          <div className="inn-reasons">
+            <strong>Почему в подборке</strong>
+            <ul>{match.reasons.map(reason => <li key={reason}><Icon name="check" size={17} />{reason}</li>)}</ul>
+            {match.checks.length > 0 && <div>{match.checks.join(' ')}</div>}
+          </div>
+        ) : p.description && <p>{p.description}</p>}
         <div className="catalog-origin">
           {p.sourceName} · <time dateTime={p.asOf ?? p.checked}>{formatTime(p.asOf ?? p.checked.slice(0, 10))}</time>
         </div>
@@ -345,6 +357,7 @@ export function Catalog({ query, selection }: {
         )}
       </div>
       <div className="catalog-info">
+        <a className="catalog-inn" href="/podbor"><Icon name="auto_awesome" size={18} /> Подобрать по ИНН</a>
         {source ? (
           <button onClick={() => update('source', '')}>
             {feeds.find((f) => f.id === source)?.name} ×
@@ -361,7 +374,7 @@ export function Catalog({ query, selection }: {
         role="search"
         onSubmit={(event) => {
           event.preventDefault()
-          update('q', text.trim())
+          if (!offerInnSearch(text)) update('q', text.trim())
         }}
       >
         <label className="catalog-text">

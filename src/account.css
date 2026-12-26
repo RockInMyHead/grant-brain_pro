@@ -318,7 +318,7 @@
   margin-top: 20px;
 }
 .account-links {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .account-links a,
 .account-settings section {
@@ -353,6 +353,10 @@
 .account-links a:nth-child(2) > span:first-child {
   color: #6949c4;
   background: #f0edff;
+}
+.account-links a:nth-child(3) > span:first-child {
+  color: #047764;
+  background: #e0f7ee;
 }
 .account-links strong {
   font-size: 20px;
@@ -426,6 +430,12 @@
   }
 }
 @media (max-width: 900px) {
+  .account-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .account-links a:last-child {
+    grid-column: 1 / -1;
+  }
   .auth-panel {
     grid-template-columns: 0.87fr 1.13fr;
   }

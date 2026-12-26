@@ -2,6 +2,7 @@ import { useLayoutEffect, type ReactElement } from 'react'
 import type { Story } from './journal/content'
 import { AdminLogin } from './Admin'
 import { Catalog, countLabel, listedStatuses, selectCatalog, types } from './Catalog'
+import { InnSearch } from './InnSearch'
 import { Home } from './Home'
 import { ProgramDetail } from './Programs'
 import { sky, type CatalogState, type Program } from './shared'
@@ -121,6 +122,12 @@ export function resolvePage(path: string, query: URLSearchParams, data: CatalogS
     canonical: '/',
     schema: 'WebSite',
     content: <Home />,
+  }
+  if (path === '/podbor') return {
+    title: 'Подбор мер поддержки бизнеса по ИНН для ИП и компаний | Grantbrain',
+    description: 'Введите ИНН организации или ИП. Grantbrain проверит данные ФНС и подберёт программы поддержки с учётом региона, основного ОКВЭД и категории МСП.',
+    canonical: '/podbor', schema: 'WebPage', breadcrumbs: ['Подбор по ИНН'],
+    content: <InnSearch />,
   }
   if (path === '/admin') return {
     title: 'Вход в админку — Grantbrain',

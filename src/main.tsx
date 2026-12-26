@@ -131,7 +131,7 @@ function Site({ route }: { route: string }) {
   const requiresLogin = savedOnly || ['/account', '/booking', '/confirmation'].includes(path)
   const destination = query.get('next') || '/account'
   const next =
-    /^\/(account|booking|confirmation|catalog|journal(?:\/[a-z0-9-]+)?|admin|program\/[a-z0-9-]+)?(\?[^#]*)?$/.test(
+    /^\/(account|booking|confirmation|catalog|podbor|journal(?:\/[a-z0-9-]+)?|admin|program\/[a-z0-9-]+)?(\?[^#]*)?$/.test(
       destination,
     )
       ? destination

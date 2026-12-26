@@ -1,4 +1,5 @@
 import { Artwork, Icon, sky, useCatalog } from './shared'
+import { offerInnSearch } from './inn-intent'
 import logo from './assets/mark.svg'
 import grants from './assets/support/business-grants.webp'
 import subsidies from './assets/support/industrial-modernization.webp'
@@ -38,6 +39,7 @@ export function Home() {
             for (const [key, value] of new FormData(event.currentTarget)) {
               if (typeof value === 'string' && value.trim()) query.set(key, value.trim())
             }
+            if (offerInnSearch(query.get('q') ?? '')) return
             location.assign(query.size ? '/catalog?' + query : '/catalog')
           }}>
             <label className="welcome-query"><Icon name="auto_awesome" size={21} />
@@ -54,6 +56,7 @@ export function Home() {
             </div>
           </form>
           <div className="welcome-suggestions">
+            <a className="welcome-inn" href="/podbor"><Icon name="auto_awesome" size={16} /> Подобрать по ИНН</a>
             <span>Например</span>
             {content.suggestions.map(([label, query]) => <a key={query} href={catalog('q', query)}>{label}</a>)}
           </div>

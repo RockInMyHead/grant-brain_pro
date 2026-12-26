@@ -1,3 +1,5 @@
+import { validateInn, lookupBusiness } from './inn.mjs'
+import { matchSupport } from './support-match.mjs'
 import { snapshot } from './registry.mjs'
 import { change, state, transaction, userFor } from './database.mjs'
 import { issueVerification } from './oauth.mjs'
@@ -101,6 +103,16 @@ export function api(db, searchAdmin) {
     const body = await readBody(req)
     const ip = req.socket.remoteAddress
     const user = userFor(db, token)
+    if (path === '/support/by-inn') {
+      check(Object.keys(body).length === 1, 'Укажите только ИНН.')
+      const inn = validateInn(body.inn)
+      limit('support:' + (user ? 'account:' + user.id : 'guest:' + ip), 30)
+      // Never hold an SQLite transaction during network I/O.
+      const business = await lookupBusiness(inn)
+      const catalog = transaction(db, () => publicCatalog(snapshot(db)), { readOnly: true })
+      const matches = matchSupport(business.profile, catalog)
+      return { ...business, matches }
+    }
     if (path === '/login' || path === '/register' || path === '/recover' || path === '/verify/resend') {
       limit('auth:' + ip, 40)
       const email = emailAddress(body.email)

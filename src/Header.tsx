@@ -7,6 +7,7 @@ export const mark = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg
 export const nav = [
   ['/', 'Главная'],
   ['/catalog', 'Каталог программ'],
+  ['/podbor', 'Подбор по ИНН'],
   ['/journal', 'Журнал'],
 ]
 

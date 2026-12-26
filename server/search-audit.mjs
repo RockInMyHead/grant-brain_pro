@@ -31,6 +31,7 @@ const plain = value => String(value ?? '').replace(/\s+/gu, ' ').trim()
 function inventory({ programs, regions }) {
   const targets = [
     { path: '/', kind: 'info', publish: true },
+    { path: '/podbor', kind: 'info', publish: true },
     { path: '/journal', kind: 'info', publish: true },
     ...journalEntries.map(({ path }) => ({ path, kind: 'article', publish: true })),
   ]
@@ -113,7 +114,7 @@ function entityFor($, target, url, description) {
   } catch {
     return null
   }
-  const type = target.kind === 'program' ? 'WebPage' : target.kind === 'catalog' ? 'CollectionPage'
+  const type = target.kind === 'program' || target.path === '/podbor' ? 'WebPage' : target.kind === 'catalog' ? 'CollectionPage'
     : target.path === '/' ? 'WebSite' : target.kind === 'article' ? 'BlogPosting' : 'CollectionPage'
   const entity = Array.isArray(data?.['@graph']) && data['@graph'].find(item => item?.['@type'] === type)
   const expectedName = type === 'WebSite' ? 'Grantbrain'

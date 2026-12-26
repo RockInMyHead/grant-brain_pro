@@ -16,7 +16,7 @@ export function configuredOrigin(value) {
 }
 
 function sitemap({ programs }, origin) {
-  const entries = [{ path: '/' }, { path: '/journal' }, ...journalEntries]
+  const entries = [{ path: '/' }, { path: '/podbor' }, { path: '/journal' }, ...journalEntries]
   const counts = new Map()
   function add(path) {
     counts.set(path, (counts.get(path) ?? 0) + 1)
@@ -71,7 +71,7 @@ export function publicPages({ db, template, origin, catalogSnapshot }) {
       }
     }
     // Cache only public, unpersonalised HTML. Never store search terms or account parameters.
-    const cacheable = !query.size && (journal.has(path) || ['/', '/catalog'].includes(path))
+    const cacheable = !query.size && (journal.has(path) || ['/', '/catalog', '/podbor'].includes(path))
     if (cacheable && cache.has(path)) return cache.get(path)
     const { code, head, body, robots } = renderPage(path, query, data ?? empty, origin ?? '')
     const html = shell.replace(/<title>[^<]*<\/title>/, () => head)

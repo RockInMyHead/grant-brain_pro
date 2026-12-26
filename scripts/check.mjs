@@ -58,7 +58,7 @@ try {
   }
 
   async function go(path, selector) {
-    const publicRoute = !path || /^(catalog(?:\?|$)|program\/|journal(?:\/|$)|admin(?:\?|$))/.test(path)
+    const publicRoute = !path || /^(podbor|catalog(?:\?|$)|program\/|journal(?:\/|$)|admin(?:\?|$))/.test(path)
     await page.goto(app.origin + (publicRoute ? '/' : '/#/') + path)
     await $('#root main').waitFor()
     await $(selector).first().waitFor()
@@ -174,6 +174,16 @@ try {
   assert.equal(await $('.welcome-topic').count(), 3)
   assert.equal(await $('.welcome-kind a[href="/catalog?kind=2"]').count(), 1)
   await capture('guest')
+  // Even if an identifier is pasted into the regular search, keep it out of the URL.
+  for (const [path, selector] of [['', '.hero-search'], ['catalog', '.catalog-search']]) {
+    await go(path, selector)
+    await $(selector + ' input').first().fill('ИНН 0231 009 032')
+    await $(selector + ' button[type=submit], ' + selector + ' button.primary').first().click()
+    await $('#root .inn-form input').waitFor()
+    assert.equal(page.url(), app.origin + '/podbor')
+    assert.equal(await $('.inn-form input').inputValue(), '0231009032')
+    await checkPage(page)
+  }
   await go('catalog', '.catalog-row')
   // Changing filters without a reload must never leave the previous page's canonical or JSON-LD.
   await $('.catalog-group label').first().click()
@@ -232,7 +242,7 @@ try {
   await go('apply/' + first.id, '#root .program-detail')
   assert.equal(page.url(), app.origin + picks[0])
   await go('account', '.account')
-  assert.equal(await $('.account-links a').count(), 2)
+  assert.equal(await $('.account-links a').count(), 3)
   assert.equal(await $('.account-links b').textContent(), '1')
   await $('.account-links a[href="#/catalog?saved=1"]').click()
   await firstRow.waitFor()
@@ -279,6 +289,7 @@ try {
     await page.setViewportSize({ width, height: width === 1440 ? 1040 : 844 })
     for (const [path, sel] of [
       ['account', '.account'],
+      ['podbor', '.inn-form'],
       ['catalog', '.catalog-row'],
       ['journal', '.journal-heading'],
       [storyPath.slice(1), '.story-copy'],
@@ -291,7 +302,7 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await $('.menu-toggle').click()
-  assert.deepEqual(await $('.main-nav a').allTextContents(), ['Главная', 'Каталог программ', 'Журнал'])
+  assert.deepEqual(await $('.main-nav a').allTextContents(), ['Главная', 'Каталог программ', 'Подбор по ИНН', 'Журнал'])
   await $('.main-nav a[href="/catalog"]').click()
   await $('#root .catalog-row').first().waitFor()
   await $('.user-toggle').click()

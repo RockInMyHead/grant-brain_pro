@@ -14,7 +14,7 @@ export function isJournal(path: string) {
 export function isPublicRoute(route: string) {
   const [path] = route.split('?', 1)
   return (
-    path === '/' || path === '/catalog' || isJournal(path) || /^\/program\/[a-z0-9-]+$/.test(path)
+    path === '/' || path === '/podbor' || path === '/catalog' || isJournal(path) || /^\/program\/[a-z0-9-]+$/.test(path)
   )
 }
 

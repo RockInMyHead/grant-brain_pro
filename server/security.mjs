@@ -104,6 +104,6 @@ export function makeLimiter() {
     for (const [k, entry] of records) if (entry.until <= now) records.delete(k)
     if (!records.has(key)) records.set(key, { count: 0, until: now + 600000 })
     const entry = records.get(key)
-    check(++entry.count <= limit, 'Слишком много попыток. Повторите вход через 10 минут.', 429)
+    check(++entry.count <= limit, 'Слишком много запросов. Попробуйте снова через 10 минут.', 429)
   }
 }

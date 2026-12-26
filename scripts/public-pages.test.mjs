@@ -161,6 +161,11 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
     assert(bot.html === homeHTML, 'Different HTML for ' + agent)
   }
   assert.equal(home('.main-nav a[href="/journal"]').length, 1)
+  assert.equal(home('.main-nav a[href="/podbor"]').length, 1)
+  const picker = await crawl('/podbor')
+  assert.equal(picker.entity['@type'], 'WebPage')
+  assert.equal(picker.document('.inn-form input[disabled]').length, 1)
+  assert.equal(picker.document('.inn-form input[name]').length, 0)
   for (const oldPath of ['/about', '/sources', '/about/', '/sources/']) {
     for (const query of ['', '?utm_source=archive&ref=42']) {
       const moved = await get(oldPath + query, { redirect: 'manual' })
