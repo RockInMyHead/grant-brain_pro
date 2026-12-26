@@ -160,7 +160,10 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
   }
   const { document: home, entity: website, html: homeHTML } = await crawl('/')
   assert.doesNotMatch(homeHTML, /мои заявки|черновик/iu)
-  assert.equal(home('main h1').text(), 'Поддержка для бизнеса')
+  assert.equal(home('main h1').text().replace(/\s+/gu, ' ').trim(), 'Поддержка для бизнеса по ИНН')
+  assert.equal(home('.welcome-hero form.inn-form').length, 1)
+  assert.equal(home('.welcome-hero [name=q], .welcome-hero [name=region]').length, 0)
+  assert(home('.welcome-hero a[href="/catalog"]').length)
   assert.equal(home('link[rel=canonical]').attr('href'), canonical + '/')
   assert(home('meta[name=description]').attr('content'))
   assert.equal(website['@type'], 'WebSite')
@@ -172,8 +175,12 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
   assert.equal(home('.main-nav a[href="/podbor"]').length, 1)
   const picker = await crawl('/podbor')
   assert.equal(picker.entity['@type'], 'WebPage')
-  assert.equal(picker.document('.inn-form input[disabled]').length, 1)
-  assert.equal(picker.document('.inn-form input[name]').length, 0)
+  for (const $ of [home, picker.document]) {
+    assert.equal($('.inn-form input#business-inn[inputmode=numeric][disabled]').length, 1)
+    assert.equal($('.inn-form button[type=submit][disabled]').length, 1)
+    assert.equal($('.inn-form input[name]').length, 0)
+    assert.equal($('.inn-form').attr('autocomplete'), 'off')
+  }
   for (const oldPath of ['/about', '/sources', '/about/', '/sources/']) {
     for (const query of ['', '?utm_source=archive&ref=42']) {
       const moved = await get(oldPath + query, { redirect: 'manual' })

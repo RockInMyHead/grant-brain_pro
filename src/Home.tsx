@@ -1,5 +1,5 @@
 import { Artwork, Icon, sky, useCatalog } from './shared'
-import { offerInnSearch } from './inn-intent'
+import type { ReactNode } from 'react'
 import logo from './assets/mark.svg'
 import grants from './assets/support/business-grants.webp'
 import subsidies from './assets/support/industrial-modernization.webp'
@@ -16,7 +16,7 @@ function Action({ href = '/catalog', children }: { href?: string; children: stri
   return <a className="welcome-action" href={href}>{children}<Icon name="arrow_forward" size={17} /></a>
 }
 
-export function Home() {
+export function Home({ children }: { children: ReactNode }) {
   const { regions, programs } = useCatalog()
   const regionNames = [...new Set(['Вся Россия', ...regions.map(r => r.name), ...programs.flatMap(p => p.regions)])]
   const shortcuts = content.regions.filter(region => regionNames.includes(region))
@@ -31,35 +31,10 @@ export function Home() {
       <section className="welcome-hero">
         <div className="welcome-sky"><img src={sky} alt="" fetchPriority="high" /></div>
         <div className="welcome-lead">
-          <h1>Поддержка <em>для бизнеса</em></h1>
+          <h1>Поддержка для бизнеса <em>по ИНН</em></h1>
           <p>{content.intro}</p>
-          <form className="hero-search" role="search" action="/catalog" onSubmit={event => {
-            event.preventDefault()
-            const query = new URLSearchParams()
-            for (const [key, value] of new FormData(event.currentTarget)) {
-              if (typeof value === 'string' && value.trim()) query.set(key, value.trim())
-            }
-            if (offerInnSearch(query.get('q') ?? '')) return
-            location.assign(query.size ? '/catalog?' + query : '/catalog')
-          }}>
-            <label className="welcome-query"><Icon name="auto_awesome" size={21} />
-              <input type="search" name="q" aria-label="На что нужна поддержка?" placeholder="На что нужна поддержка?" />
-            </label>
-            <div className="welcome-search-controls">
-              <label className="welcome-select"><Icon name="location_on" size={17} />
-                <select name="region" aria-label="Регион">
-                  <option value="">Все регионы</option>
-                  {regionNames.map(region => <option key={region}>{region}</option>)}
-                </select>
-              </label>
-              <button className="primary">Найти программы <Icon name="arrow_forward" size={17} /></button>
-            </div>
-          </form>
-          <div className="welcome-suggestions">
-            <a className="welcome-inn" href="/podbor"><Icon name="auto_awesome" size={16} /> Подобрать по ИНН</a>
-            <span>Например</span>
-            {content.suggestions.map(([label, query]) => <a key={query} href={catalog('q', query)}>{label}</a>)}
-          </div>
+          {children}
+          <a className="welcome-catalog" href="/catalog">Открыть каталог без ИНН <Icon name="arrow_forward" size={17} /></a>
         </div>
       </section>
 
@@ -159,7 +134,7 @@ export function Home() {
         <aside className="welcome-next">
           <div><img src={sky} alt="" loading="lazy" /></div>
           <strong className="welcome-title">Найдите поддержку<br />для своего бизнеса</strong>
-          <p>Начните с региона или задачи.</p><Action>Открыть каталог</Action>
+          <p>Введите ИНН компании или ИП для подбора программ.</p><Action href="/podbor">Подобрать по ИНН</Action>
         </aside>
       </section>
 

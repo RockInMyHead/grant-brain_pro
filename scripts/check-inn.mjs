@@ -28,6 +28,7 @@ try {
   page.setDefaultTimeout(15_000)
   let submitted = false, lookups = 0
   page.on('pageerror', () => issues.add('Ошибка JavaScript'))
+  page.on('framenavigated', frame => { if (containsInn(frame.url())) issues.add('ИНН в истории переходов') })
   page.on('console', msg => { if (containsInn(msg.text())) issues.add('ИНН в консоли браузера') })
   page.on('request', req => {
     if (containsInn(req.url()) || containsInn(req.headers().referer)) issues.add('ИНН в URL или Referer')
@@ -35,12 +36,16 @@ try {
     if (containsInn(req.postData()) && (!submitted || req.url() !== endpoint)) issues.add('Лишняя отправка ИНН')
   })
 
-  async function capture(state) {
+  async function checkPrivacy() {
     const metadata = await page.evaluate(() => [
-      location.href, document.referrer, document.head.innerHTML, localStorage, sessionStorage,
+      location.href, history.state, document.referrer, document.head.innerHTML, localStorage, sessionStorage,
       ...Array.from(document.querySelectorAll('script[type="application/ld+json"]'), node => node.textContent),
     ].map(value => typeof value === 'string' ? value : JSON.stringify(value)))
     assert(!metadata.some(containsInn), 'ИНН в навигации, метаданных или хранилище браузера')
+  }
+
+  async function capture(state) {
+    await checkPrivacy()
     assert.equal(await page.locator('main').count(), 1)
     assert.equal(await page.locator('.site-head').count(), 1)
     for (const width of [1440, 390, 320, 768]) {
@@ -72,7 +77,13 @@ try {
   await submit.click()
   await page.locator('main [role=alert]').first().waitFor()
   assert(await input.isEditable())
+  await checkPrivacy()
+  await page.goto(app.origin)
+  await page.locator('#root .welcome-hero .inn-form #business-inn').waitFor()
+  await capture('home')
+  assert.equal(await input.inputValue(), '')
   await input.fill(inn)
+  await checkPrivacy()
   assert.equal(lookups, 0, 'Лишний запрос до подтверждения корректного ИНН')
   submitted = true
   const [response] = await Promise.all([
@@ -88,6 +99,9 @@ try {
   assert.match(profile.region, /Башкортостан/i)
   assert(matches.length > 0 && matches.every(item => item.reasons?.length && Array.isArray(item.checks)))
   await page.locator('.inn-profile').waitFor()
+  assert.equal(page.url(), app.origin + '/podbor')
+  assert.equal(await input.count(), 0)
+  assert(!containsInn(await page.locator('.inn-profile').innerText()), 'Полный ИНН в профиле')
   const cards = page.locator('.inn-results .catalog-row a.catalog-name')
   await cards.first().waitFor()
   const paths = await cards.evaluateAll(nodes => nodes.map(link => link.getAttribute('href')))
@@ -103,6 +117,7 @@ try {
   await input.waitFor()
   assert.equal(await input.inputValue(), '')
   assert.equal(await page.locator('.inn-profile').count(), 0)
+  await checkPrivacy()
   assert.equal(lookups, 1)
   assert.deepEqual([...issues], [])
 } catch (error) {

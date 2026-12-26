@@ -3,7 +3,6 @@ import type { Story } from './journal/content'
 import { AdminLogin } from './Admin'
 import { Catalog, countLabel, listedStatuses, selectCatalog, types } from './Catalog'
 import { InnSearch } from './InnSearch'
-import { Home } from './Home'
 import { ProgramDetail } from './Programs'
 import { sky, type CatalogState, type Program } from './shared'
 import welcome from './home-content.json'
@@ -117,11 +116,11 @@ function programPage(p: Program): Page {
 // Only public paths are resolved here. User profiles and admin data stay client-side.
 export function resolvePage(path: string, query: URLSearchParams, data: CatalogState, saved: string[]): Page {
   if (path === '/') return {
-    title: 'Гранты, субсидии и займы для бизнеса в России | Grantbrain',
-    description: 'Найдите гранты, субсидии, льготные займы и акселераторы для бизнеса в России. Фильтры по регионам и ссылки на условия и документы организаторов.',
+    title: 'Гранты, субсидии и займы для бизнеса по ИНН | Grantbrain',
+    description: 'Подберите гранты, субсидии и льготные займы по ИНН компании или ИП без регистрации. В каталоге Grantbrain — программы по всей России и условия организаторов.',
     canonical: '/',
     schema: 'WebSite',
-    content: <Home />,
+    content: <InnSearch home />,
   }
   if (path === '/podbor') return {
     title: 'Подбор мер поддержки бизнеса по ИНН для ИП и компаний | Grantbrain',

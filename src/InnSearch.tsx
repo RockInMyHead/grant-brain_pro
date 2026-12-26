@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { innError, normalizeInn } from '../shared/inn'
-import { takeInn } from './inn-intent'
+import { innError } from '../shared/inn'
+import { parseInnInput, takeInn } from './inn-intent'
+import { navigate } from './routes'
+import { Home } from './Home'
 import { CatalogRow, countLabel, listedStatuses } from './Catalog'
 import { Icon, useCatalog } from './shared'
 import map from './assets/journal/kak-nayti-podderzhku.webp'
@@ -78,9 +80,10 @@ function Selection({ result, suffix, reset }: { result: Result; suffix: string; 
   )
 }
 
-export function InnSearch() {
+type Match = { result: Result; suffix: string }
+
+function InnForm({ home, onMatch }: { home: boolean; onMatch: (match: Match) => void }) {
   const [value, setValue] = useState(takeInn)
-  const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const request = useRef<AbortController | null>(null)
@@ -90,7 +93,7 @@ export function InnSearch() {
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (request.current) return
-    const inn = normalizeInn(value)
+    const inn = parseInnInput(value)
     const issue = innError(inn)
     if (issue) {
       setError(issue)
@@ -108,12 +111,9 @@ export function InnSearch() {
         body: JSON.stringify({ inn }), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
       })
       const data = await response.json()
+      if (controller.signal.aborted) return
       if (!response.ok) setError(data.error || unavailable)
-      else {
-        setValue(inn.slice(-4))
-        setResult(data)
-        window.scrollTo(0, 0)
-      }
+      else onMatch({ result: data, suffix: inn.slice(-4) })
     } catch {
       if (!controller.signal.aborted) setError(unavailable)
     } finally {
@@ -122,11 +122,45 @@ export function InnSearch() {
     }
   }
 
-  if (result) return <Selection result={result} suffix={value} reset={() => {
-    setResult(null)
-    setValue('')
-    requestAnimationFrame(() => input.current?.focus())
+  const invalid = !!error && !!innError(parseInnInput(value))
+  return (
+    <form className="inn-form" onSubmit={submit} autoComplete="off" aria-busy={busy}>
+      <div className="inn-entry">
+        {home && <Icon name="assignment" size={26} />}
+        <div className="inn-field">
+          <label htmlFor="business-inn">ИНН компании или ИП</label>
+          <input id="business-inn" inputMode="numeric" enterKeyHint="search" autoComplete="off" placeholder="10 или 12 цифр"
+            ref={input} maxLength={30} value={value} readOnly={busy} disabled={import.meta.env.SSR}
+            aria-invalid={invalid} aria-describedby={error ? 'inn-error inn-privacy' : 'inn-privacy'}
+            onChange={event => { setValue(event.target.value); setError('') }} />
+        </div>
+        <button className="primary" type="submit" disabled={busy || import.meta.env.SSR}>
+          {busy ? 'Проверяем в ФНС…' : <>{home ? 'Подобрать программы' : 'Подобрать'} <Icon name="arrow_forward" size={20} /></>}
+        </button>
+      </div>
+      {error && <p role="alert" id="inn-error">{error} {!invalid && !home && <a href="/catalog">Перейти в каталог</a>}</p>}
+      <noscript>Включите JavaScript для подбора или <a href="/catalog">откройте каталог</a>.</noscript>
+      <p id="inn-privacy">Отправим ИНН в ФНС только для подбора. Grantbrain не сохраняет номер.</p>
+    </form>
+  )
+}
+
+// Both routes render the same parent. Only the response and masked suffix survive the transition.
+export function InnSearch({ home = false }: { home?: boolean }) {
+  const [match, setMatch] = useState<Match | null>(null)
+  useEffect(() => { if (home) setMatch(null) }, [home])
+
+  if (!home && match) return <Selection {...match} reset={() => {
+    setMatch(null)
+    requestAnimationFrame(() => document.getElementById('business-inn')?.focus())
   }} />
+
+  const form = <InnForm home={home} onMatch={data => {
+    setMatch(data)
+    if (home) navigate('/podbor')
+    window.scrollTo(0, 0)
+  }} />
+  if (home) return <Home>{form}</Home>
 
   return (
     <main className="container inn-search">
@@ -135,21 +169,7 @@ export function InnSearch() {
         <div className="inn-copy">
           <h1>Подбор поддержки <em>по ИНН</em></h1>
           <p>Найдём программы для вашего бизнеса по региону, виду деятельности и категории МСП.</p>
-          <form className="inn-form" onSubmit={submit} autoComplete="off" aria-busy={busy}>
-            <label htmlFor="business-inn">ИНН компании или ИП</label>
-            <div>
-              <input id="business-inn" inputMode="numeric" autoComplete="off" placeholder="10 или 12 цифр"
-                ref={input} maxLength={30} value={value} readOnly={busy} disabled={import.meta.env.SSR}
-                aria-invalid={!!error && !!innError(normalizeInn(value))} aria-describedby={error ? 'inn-error' : 'inn-privacy'}
-                onChange={event => { setValue(event.target.value); setError('') }} />
-              <button className="primary" type="submit" disabled={busy || import.meta.env.SSR}>
-                {busy ? 'Проверяем в ФНС…' : <>Подобрать <Icon name="arrow_forward" size={20} /></>}
-              </button>
-            </div>
-          </form>
-          {error && <p role="alert" id="inn-error">{error} {!innError(normalizeInn(value)) && <a href="/catalog">Перейти в каталог</a>}</p>}
-          <noscript>Включите JavaScript для подбора или <a href="/catalog">откройте каталог</a>.</noscript>
-          <p id="inn-privacy">Отправим ИНН в ФНС только для этого поиска. Grantbrain не сохраняет номер.</p>
+          {form}
         </div>
       </section>
       <section className="inn-guide">

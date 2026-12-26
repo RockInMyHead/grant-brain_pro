@@ -175,16 +175,42 @@ try {
   assert.equal(await $('.welcome-topic').count(), 3)
   assert.equal(await $('.welcome-kind a[href="/catalog?kind=2"]').count(), 1)
   await capture('guest')
-  // Even if an identifier is pasted into the regular search, keep it out of the URL.
-  for (const [path, selector] of [['', '.hero-search'], ['catalog', '.catalog-search']]) {
-    await go(path, selector)
-    await $(selector + ' input').first().fill('ИНН 0231 009 032')
-    await $(selector + ' button[type=submit], ' + selector + ' button.primary').first().click()
-    await $('#root .inn-form input').waitFor()
-    assert.equal(page.url(), app.origin + '/podbor')
-    assert.equal(await $('.inn-form input').inputValue(), '0231009032')
-    await checkPage(page)
+  const homeInn = $('#root .welcome-hero .inn-form #business-inn')
+  const homeError = $('#root .welcome-hero #inn-error')
+  const endpoint = app.origin + '/api/support/by-inn'
+  const attempts = []
+  // Block the network, including on regressions. Only check-inn.mjs may contact FNS.
+  await page.route(endpoint, route => {
+    attempts.push(route.request().method())
+    return route.abort('internetdisconnected')
+  })
+  for (const value of ['', '0231009030']) {
+    await homeInn.fill(value)
+    await $('#root .welcome-hero .inn-form button[type=submit]').click()
+    await homeError.waitFor()
+    assert.equal(await homeInn.getAttribute('aria-invalid'), 'true')
+    assert.equal(page.url(), app.origin + '/')
   }
+  await homeInn.fill('0231009032')
+  await homeError.waitFor({ state: 'hidden' })
+  assert.deepEqual(attempts, [])
+  await homeInn.press('Enter')
+  await homeError.waitFor()
+  assert.deepEqual(attempts, ['POST'])
+  assert.equal(page.url(), app.origin + '/')
+  assert.equal(await homeInn.inputValue(), '0231009032')
+  assert(await homeInn.isEditable())
+  await checkPage(page)
+  // Even if an identifier is pasted into the regular search, keep it out of the URL.
+  await go('catalog', '.catalog-search')
+  await $('.catalog-text input').fill('ИНН 0231 009 032')
+  await $('.catalog-search button[type=submit]').click()
+  await $('#root .inn-form input').waitFor()
+  assert.equal(page.url(), app.origin + '/podbor')
+  assert.equal(await $('.inn-form input').inputValue(), '0231009032')
+  await checkPage(page)
+  assert.equal(attempts.length, 1, 'Поиск в каталоге требует подтверждения перед запросом в ФНС')
+  await page.unroute(endpoint)
   await go('catalog', '.catalog-row')
   // Changing filters without a reload must never leave the previous page's canonical or JSON-LD.
   await $('.catalog-group label').first().click()
@@ -339,8 +365,9 @@ try {
   await $('.home').waitFor()
   // Search for a different program from the one that tops the default catalogue.
   const target = featured[1]
-  await $('.hero-search input').fill(target.title)
-  await $('.hero-search button').click()
+  await $('#root .welcome-hero a[href="/catalog"]').first().click()
+  await $('#root .catalog-text input').fill(target.title)
+  await $('.catalog-search button[type=submit]').click()
   await $('.catalog-row a[href="' + picks[1] + '"]')
     .first()
     .waitFor()

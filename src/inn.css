@@ -1,16 +1,10 @@
-.welcome-suggestions a.welcome-inn, .catalog .catalog-inn {
+.catalog .catalog-inn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: #1945d8;
   font-weight: 600;
 }
-.welcome-suggestions a.welcome-inn {
-  background: #e7efff;
-  border-color: #b9cbff;
-  margin-right: 7px;
-}
-.welcome-suggestions a.welcome-inn:hover { border-color: var(--blue); }
 .inn-search, .inn-results {
   padding-block: clamp(20px, 3vw, 44px) 70px;
   letter-spacing: -.013em;
@@ -58,32 +52,35 @@
   margin-top: 20px;
 }
 .inn-form { max-width: 550px; margin-top: 32px; }
-.inn-form label { font-size: 15px; font-weight: 550; }
-.inn-form > div {
-  margin-top: 9px;
+.inn-entry {
   display: flex;
-  padding: 7px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 18px;
   border: 1px solid #cfdbf6;
   border-radius: 18px;
   background: white;
   box-shadow: 0 6px 20px #243c6f16;
 }
-.inn-form > div:focus-within { border-color: var(--blue); }
-.inn-form > div:has([aria-invalid=true]) { border-color: #bc2f2f; }
-.inn-form input {
+.inn-entry:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px #2456ff24; }
+.inn-entry:has([aria-invalid=true]) { border-color: #bc2f2f; }
+.inn-entry > .gb-icon { color: var(--blue); }
+.inn-field { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.inn-field label { font-size: 13px; font-weight: 550; line-height: 1.3; cursor: text; }
+.inn-field input {
+  width: 100%;
   border: 0;
   background: none;
   outline: 0;
   font-variant-numeric: tabular-nums;
-  padding: 0 14px;
+  line-height: 1.35;
   font-size: 19px;
-  flex: 1;
 }
-.inn-form input::placeholder { color: #62748f; font-size: 17px; }
-.inn-form button { min-height: 50px; padding-inline: 22px; border-radius: 12px; }
+.inn-field input::placeholder { color: #62748f; font-size: 17px; }
+.inn-form button { min-height: 52px; padding-inline: 22px; border-radius: 12px; }
 .inn-form button:disabled { cursor: progress; opacity: .8; }
-.inn-copy #inn-privacy { margin-top: 13px; font-size: 13px; max-width: 390px; }
-.inn-copy #inn-error { color: #9b2828; font-size: 15px; margin-top: 12px; }
+.inn-form #inn-privacy { color: #415370; line-height: 1.45; margin-top: 12px; font-size: 13px; }
+.inn-form #inn-error { color: #9b2828; font-size: 15px; line-height: 1.45; margin-top: 12px; }
 .inn-copy #inn-error a, .inn-guide a, .inn-catalog, .inn-profile a { color: #1d48d9; font-weight: 550; }
 .inn-copy #inn-error a:hover, .inn-guide a:hover, .inn-catalog:hover, .inn-profile a:hover { text-decoration: underline; }
 .inn-guide {
@@ -137,7 +134,6 @@
   .inn-form button { padding-inline: 16px; }
 }
 @media (max-width: 760px) {
-  .welcome-suggestions a.welcome-inn { margin: 0; }
   .inn-hero { border-radius: 23px; display: flex; flex-direction: column; }
   .inn-copy { width: 100%; padding: 24px 20px 4px; }
   .inn-hero > img {
@@ -158,8 +154,9 @@
   .inn-form { margin: 22px 0 0; }
   .inn-top button { padding: 10px 14px; font-size: 14px; }
 }
-@media (max-width: 470px) {
-  .inn-form > div { display: grid; grid-template-columns: minmax(0,1fr); gap: 5px; }
-  .inn-form input { height: 44px; padding: 0 9px; }
-  .inn-form button { min-height: 46px; }
+@media (max-width: 580px) {
+  .inn-entry { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 10px; padding: 12px 8px 8px; }
+  .inn-entry > .gb-icon, .inn-copy .inn-field { margin-left: 8px; }
+  .inn-copy .inn-field, .inn-entry button { grid-column: 1 / -1; }
+  .inn-form button { min-height: 46px; padding-inline: 10px; font-size: 15px; }
 }
