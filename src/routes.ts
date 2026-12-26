@@ -14,12 +14,21 @@ export function isPublicRoute(route: string) {
   )
 }
 
+export function isAdminRoute(route: string) {
+  const [path] = route.split('?', 1)
+  return path === '/admin'
+}
+
+export function isPathRoute(route: string) {
+  return isPublicRoute(route) || isAdminRoute(route)
+}
+
 export function routeHref(route: string) {
-  return isPublicRoute(route) ? route : '#' + route
+  return isPathRoute(route) ? route : '#' + route
 }
 
 export function navigate(route: string, replace = false) {
-  if (!isPublicRoute(route)) {
+  if (!isPathRoute(route)) {
     if (replace) location.replace('#' + route)
     else location.hash = route
     return

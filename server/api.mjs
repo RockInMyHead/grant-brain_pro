@@ -79,7 +79,7 @@ export function api(db, searchAdmin) {
       return transaction(db, () => {
         const user = userFor(db, token)
         check(user, 'Войдите в аккаунт, чтобы продолжить.', 401)
-        check(isDashboardAdmin(user), 'Для доступа к админке подтвердите вход.', 403)
+        check(isDashboardAdmin(user), 'Доступ к админке ограничен.', 403)
         const separator = req.url.indexOf('?')
         const query = new URLSearchParams(separator < 0 ? '' : req.url.slice(separator + 1))
         if (path === '/admin/seo') {
@@ -210,7 +210,7 @@ export function api(db, searchAdmin) {
     check(user, 'Войдите в аккаунт, чтобы продолжить.', 401)
     check(req.headers['x-account-id'] === String(user.id), 'Сменился аккаунт. Обновите страницу.', 409)
     if (path === '/admin/seo') {
-      check(isDashboardAdmin(user), 'Для доступа к админке подтвердите вход.', 403)
+      check(isDashboardAdmin(user), 'Доступ к админке ограничен.', 403)
       check(Object.keys(body).every(key => key === 'auto' && typeof body.auto === 'boolean'),
         'Проверка доступна только для страниц Grantbrain.')
       return searchAdmin.start(body.auto === true)

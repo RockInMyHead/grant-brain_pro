@@ -56,7 +56,7 @@ try {
   }
 
   async function go(path, selector) {
-    const publicRoute = !path || /^(catalog(?:\?|$)|program\/|journal(?:\/|$))/.test(path)
+    const publicRoute = !path || /^(catalog(?:\?|$)|program\/|journal(?:\/|$)|admin(?:\?|$))/.test(path)
     await page.goto(app.origin + (publicRoute ? '/' : '/#/') + path)
     await $('#root main').waitFor()
     await $(selector).first().waitFor()
@@ -258,7 +258,7 @@ try {
   )
   assert(accelerators.length)
   for (const href of accelerators) assert.equal(lookup(href).type, 'Акселератор')
-  await go('admin', '.admin-denied')
+  await go('admin', '.admin-shell')
   await go('confirmation', '.appointments-page')
   await go('sources', '#root .journal-heading')
   assert.equal(page.url(), app.origin + '/journal')

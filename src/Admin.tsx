@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Icon, useSession } from './shared'
 import type { glyphs } from './glyphs'
 import mark from './assets/mark.svg'
+import { navigate } from './routes'
+import './account.css'
 import './admin.css'
 import { SearchAnalysis } from './SearchAnalysis'
 
@@ -285,36 +287,60 @@ export function AdminAccess({ children }: { children?: ReactNode }) {
   </main>
 }
 
-export function AdminVerification() {
-  const { user, mutate } = useSession()
+export function AdminLogin() {
+  const { mutate } = useSession()
   const [busy, setBusy] = useState(false)
-  const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
-  async function confirm() {
-    if (!user || busy) return
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const form = event.currentTarget
+    const data = new FormData(form)
     setBusy(true)
     setError('')
     try {
-      await mutate('/verify/resend', { email: user.email, dashboard: true })
-      setSent(true)
+      await mutate('/login', {
+        email: String(data.get('email') ?? '').trim(),
+        password: String(data.get('password') ?? ''),
+      })
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Не удалось отправить письмо.')
+      setError(reason instanceof Error ? reason.message : 'Не удалось войти. Повторите попытку.')
     } finally {
       setBusy(false)
     }
   }
-  return <AdminAccess>
-    <h2>Подтвердите вход</h2>
-    <p>Перейдите по ссылке из письма или войдите через Яндекс с адресом администратора.</p>
-    {sent && <p role="status">Письмо отправлено. Откройте ссылку из письма, чтобы войти в админку.</p>}
-    {error && <p role="alert">{error}</p>}
-    <div className="admin-access-actions">
-      <button className="primary" type="button" disabled={busy} onClick={() => void confirm()}>
-        {busy ? 'Отправляем…' : sent ? 'Отправить письмо ещё раз' : 'Отправить письмо'}
-      </button>
-      <a className="secondary" href="/api/auth/yandex?next=%2Fadmin">Войти через Яндекс</a>
-    </div>
-  </AdminAccess>
+  return <main className="container admin-denied">
+    <h1>Вход в админку</h1>
+    <h2>Логин и пароль</h2>
+    <form className="account-form admin-login" data-action="/login" onSubmit={submit} aria-busy={busy}>
+      <fieldset disabled={busy}>
+        <label>
+          Электронная почта
+          <input name="email" type="email" autoComplete="username" spellCheck={false}
+            autoCapitalize="none" maxLength={254} required placeholder="name@example.ru" />
+        </label>
+        <label>
+          Пароль
+          <input name="password" type="password" autoComplete="current-password"
+            minLength={10} maxLength={128} required placeholder="Введите пароль" />
+        </label>
+      </fieldset>
+      {error && <p className="account-error" role="alert">{error}</p>}
+      <div className="account-submit">
+        <button className="primary" type="submit">{busy ? 'Входим…' : 'Войти'}</button>
+      </div>
+    </form>
+    <h3>Другие разделы Grantbrain</h3>
+    <nav className="admin-access-actions" aria-label="Другие разделы Grantbrain">
+      <a className="secondary" href="/">На главную</a>
+    </nav>
+  </main>
+}
+
+function adminLink(event: MouseEvent<HTMLAnchorElement>, href: string) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+  event.preventDefault()
+  navigate(href)
 }
 
 function Overview() {
@@ -366,16 +392,16 @@ export function Admin({ tab }: { tab: string | null }) {
       <aside className="admin-rail">
         <a className="admin-brand" href="/"><img src={mark} alt="" />Grantbrain</a>
         <nav aria-label="Навигация администратора">
-          <a href="#/admin" aria-current={current === 'overview' ? 'location' : undefined}
-            onClick={() => current === 'overview' && focusSection('overview')}>
+          <a href="/admin" aria-current={current === 'overview' ? 'location' : undefined}
+            onClick={(event) => { adminLink(event, '/admin'); if (current === 'overview') focusSection('overview') }}>
             <Icon name="calendar_month" size={20} />Обзор
           </a>
-          <a href="#/admin?tab=users" aria-current={current === 'users' ? 'location' : undefined}
-            onClick={() => current === 'users' && focusSection('users')}>
+          <a href="/admin?tab=users" aria-current={current === 'users' ? 'location' : undefined}
+            onClick={(event) => { adminLink(event, '/admin?tab=users'); if (current === 'users') focusSection('users') }}>
             <Icon name="assignment" size={20} />Пользователи
           </a>
-          <a href="#/admin?tab=seo" aria-current={current === 'seo' ? 'page' : undefined}
-            onClick={() => current === 'seo' && focusSection('seo')}>
+          <a href="/admin?tab=seo" aria-current={current === 'seo' ? 'page' : undefined}
+            onClick={(event) => { adminLink(event, '/admin?tab=seo'); if (current === 'seo') focusSection('seo') }}>
             <Icon name="search" size={20} />SEO и GEO
           </a>
           <a href="/journal"><Icon name="description" size={20} />Журнал</a>

@@ -91,7 +91,7 @@ export function start({
         res.writeHead(301, { Location: '/journal' + search })
         return res.end()
       }
-      if (path === '/index.html' || /^\/(catalog|journal(?:\/[a-z0-9-]+)?|program\/[a-z0-9-]+)\/$/.test(path)) {
+      if (path === '/index.html' || /^\/(catalog|journal(?:\/[a-z0-9-]+)?|admin|program\/[a-z0-9-]+)\/$/.test(path)) {
         res.writeHead(308, { Location: (path === '/index.html' ? '/' : path.slice(0, -1)) + search })
         return res.end()
       }

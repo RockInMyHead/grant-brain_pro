@@ -7,11 +7,11 @@ import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { connect } from '../server/database.mjs'
 import { start } from '../server/index.mjs'
-import { createEmailToken } from '../server/mail.mjs'
 import { hashPassword } from '../server/security.mjs'
 
 // Only the account database is temporary. The audit uses the same registry and renderer as the site.
 const email = 'search-admin@example.test'
+const password = randomUUID()
 process.env.ADMIN_EMAILS = email
 delete process.env.SMTP_HOST
 delete process.env.COOKIE_SECURE
@@ -20,17 +20,11 @@ const filename = join(folder, 'accounts.sqlite')
 const shots = process.env.SCREENSHOTS
 let server, browser
 
-async function verificationToken() {
+async function createAdmin() {
   const db = connect(filename)
   try {
-    const { lastInsertRowid } = db.prepare('INSERT INTO users(name,email,password_hash) VALUES(?,?,?)')
-      .run('Администратор', email, await hashPassword(randomUUID()))
-    const { token, hash } = createEmailToken()
-    db.prepare(`
-      INSERT INTO email_tokens(token_digest,user_id,purpose,expires_at,dashboard_requested)
-      VALUES(?,?,'verify',?,1)
-    `).run(hash, lastInsertRowid, Date.now() + 60_000)
-    return token
+    db.prepare('INSERT INTO users(name,email,password_hash,email_verified) VALUES(?,?,?,1)')
+      .run('Администратор', email, await hashPassword(password))
   } finally {
     db.close()
   }
@@ -70,10 +64,13 @@ try {
   browser = await chromium.launch({ channel: 'chrome', headless: true })
   const page = await browser.newPage({ locale: 'ru', viewport: { width: 1440, height: 1000 } })
   page.setDefaultTimeout(12_000)
-  const token = await verificationToken()
-  const verify = await page.request.get(origin + '/api/verify?token=' + token, { maxRedirects: 0 })
-  assert.equal(verify.status(), 302)
-  assert.equal((await (await page.request.get(origin + '/api/session')).json()).user?.dashboardAdmin, true)
+  await createAdmin()
+  const login = await page.request.post(origin + '/api/login', {
+    headers: { origin, 'content-type': 'application/json', 'x-grantbrain': '1' },
+    data: { email, password },
+  })
+  assert.equal(login.status(), 200)
+  assert.equal((await login.json()).user?.dashboardAdmin, true)
 
   const errors = []
   let starts = 0
@@ -84,7 +81,7 @@ try {
   })
   const auditResponse = method => page.waitForResponse(response =>
     new URL(response.url()).pathname === '/api/admin/seo' && response.request().method() === method)
-  const [initial] = await Promise.all([auditResponse('GET'), page.goto(origin + '/#/admin?tab=seo')])
+  const [initial] = await Promise.all([auditResponse('GET'), page.goto(origin + '/admin?tab=seo')])
   assert(initial.ok())
   assert.match(initial.headers()['cache-control'], /no-store/)
   assert.match(initial.headers()['x-robots-tag'], /noindex/)

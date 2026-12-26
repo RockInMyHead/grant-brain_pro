@@ -126,7 +126,7 @@ export async function handleAuthGet(db, req, res, path) {
       return row
     })
     if (!result) return failRedirect(res, 'verify')
-    return redirect(res, result.dashboard_requested ? '/#/admin' : '/#/account')
+    return redirect(res, result.dashboard_requested ? '/admin' : '/#/account')
   }
 
   if (path === '/api/auth/yandex') {
@@ -163,7 +163,7 @@ export async function handleAuthGet(db, req, res, path) {
       const safe = /^\/(account|applications|booking|confirmation|catalog|journal(?:\/[a-z0-9-]+)?|admin)(\?[^#]*)?$/.test(next)
         ? next
         : '/account'
-      return redirect(res, '/#' + safe)
+      return redirect(res, safe === '/admin' || safe.startsWith('/admin?') ? safe : '/#' + safe)
     } catch (e) {
       setOauthCookie(res, '', 0)
       if (e instanceof HttpError) return failRedirect(res, 'yandex')

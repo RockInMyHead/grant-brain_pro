@@ -114,14 +114,14 @@ test('Админка проверяет доступ, считает событ�
   const member = {}, admin = {}
   await request('/register', { client: member, body: visitor })
   const ordinaryAdminLogin = await request('/login', { client: admin, body: { email: ownerEmail, password } })
-  assert.equal(ordinaryAdminLogin.user.dashboardAdmin, false)
+  assert.equal(ordinaryAdminLogin.user.admin, true)
+  assert.equal(ordinaryAdminLogin.user.dashboardAdmin, true)
   for (const path of paths) {
     await request(path, { client: member, status: 403 })
-    await request(path, { client: admin, status: 403 })
+    await request(path, { client: admin })
   }
   await request('/admin/seo', { status: 401, body: {} })
   await request('/admin/seo', { client: member, status: 403, body: {} })
-  await request('/admin/seo', { client: admin, status: 403, body: {} })
   const previousSession = { cookie: admin.cookie }
   const confirmation = await fetch(origin + '/api/verify?token=' + encodeURIComponent(token), {
     redirect: 'manual', headers: { cookie: admin.cookie },
@@ -207,9 +207,8 @@ test('Админка проверяет доступ, считает событ�
   const verified = await request('/admin/users?status=verified', { client: admin })
   assert.equal(verified.total, legacyCount + 2)
 
-  // A password login creates a separate session and cannot inherit the dashboard privilege.
   const newSession = {}
   const nextLogin = await request('/login', { client: newSession, body: { email: ownerEmail, password } })
-  assert.equal(nextLogin.user.dashboardAdmin, false)
-  for (const path of paths) await request(path, { client: newSession, status: 403 })
+  assert.equal(nextLogin.user.dashboardAdmin, true)
+  for (const path of paths) await request(path, { client: newSession })
 })

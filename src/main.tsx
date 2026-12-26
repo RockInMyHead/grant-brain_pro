@@ -14,9 +14,9 @@ import {
 import { Auth, Account } from './Account'
 import { loginRoute } from './session'
 import { resolvePage, PageMetadata, missingPage } from './PublicPage'
-import { Admin, AdminAccess, AdminVerification } from './Admin'
+import { Admin, AdminAccess, AdminLogin } from './Admin'
 import { Applications, Apply } from './Programs'
-import { isJournal, isPublicRoute, navigate, readRoute } from './routes'
+import { isAdminRoute, isJournal, isPathRoute, isPublicRoute, navigate, readRoute } from './routes'
 
 const Journal = lazy(() => import('./journal/Journal'))
 
@@ -81,7 +81,7 @@ function App() {
   useEffect(() => {
     const handle = () => {
       const next = readRoute()
-      if (location.hash.startsWith('#/') && isPublicRoute(next)) {
+      if (location.hash.startsWith('#/') && isPathRoute(next)) {
         history.replaceState(history.state, '', next)
       }
       setRoute(next)
@@ -94,16 +94,20 @@ function App() {
       removeEventListener('popstate', handle)
     }
   }, [])
-  const isAdminRoute = route.split('?', 1)[0] === '/admin'
-  const tab = isAdminRoute ? new URLSearchParams(route.split('?')[1]).get('tab') : null
+  const adminRoute = isAdminRoute(route)
+  const tab = adminRoute ? new URLSearchParams(route.split('?')[1]).get('tab') : null
   useEffect(() => {
-    if (isAdminRoute) window.scrollTo(0, 0)
-  }, [isAdminRoute])
-  if (isAdminRoute) {
-    if (!user) return <Redirect to={loginRoute(route).slice(1)} />
+    if (adminRoute) window.scrollTo(0, 0)
+  }, [adminRoute])
+  if (adminRoute) {
+    if (!user) return <div className="site">
+      <PageMetadata page={{ title: 'Вход в админку — Grantbrain' }} origin={origin} />
+      <Header path="/admin" savedOnly={false} />
+      <AdminLogin />
+    </div>
     return <>
-      <PageMetadata page={{ title: tab === 'seo' ? 'SEO и GEO — Grantbrain' : 'Панель администратора — Grantbrain' }} origin={origin} />
-      {!user.admin ? <AdminAccess /> : user.dashboardAdmin ? <Admin tab={tab} /> : <AdminVerification />}
+      <PageMetadata page={{ title: !user.admin ? 'Доступ к админке ограничен — Grantbrain' : tab === 'seo' ? 'SEO и GEO — Grantbrain' : 'Панель администратора — Grantbrain' }} origin={origin} />
+      {user.admin ? <Admin tab={tab} /> : <AdminAccess />}
     </>
   }
   const path = route.split('?', 1)[0]

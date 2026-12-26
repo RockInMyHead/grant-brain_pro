@@ -234,9 +234,16 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
     const { response } = await crawl(path, 404)
     assert.match(response.headers.get('x-robots-tag'), /noindex/)
   }
+  const { document: admin } = await crawl('/admin')
+  assert.equal(admin('main h1').text(), 'Вход в админку')
+  assert.equal(admin('form[data-action="/login"] input[name=email]').length, 1)
+  assert.equal(admin('form[data-action="/login"] input[name=password]').length, 1)
   const redirect = await get('/catalog/?kind=0', { redirect: 'manual' })
   assert.equal(redirect.status, 308)
   assert.equal(redirect.headers.get('location'), '/catalog?kind=0')
+  const adminSlash = await get('/admin/', { redirect: 'manual' })
+  assert.equal(adminSlash.status, 308)
+  assert.equal(adminSlash.headers.get('location'), '/admin')
 
   const secondaryFeeds = new Set(feeds.filter((feed) => feed.secondary).map((feed) => feed.id))
   const indexed = items.find((p) => p.details && urls.some((url) => url.pathname === '/program/' + p.id))

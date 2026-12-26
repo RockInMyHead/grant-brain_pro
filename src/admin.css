@@ -244,6 +244,8 @@
 .admin-denied { padding-block: 48px; display: grid; gap: 14px; justify-items: start; }
 .admin-denied p { color: #415370; }
 .admin-denied .admin-access-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-login { width: min(100%, 420px); }
+.admin-login fieldset { display: grid; gap: 12px; }
 
 @media (max-width: 1200px) {
   .admin-shell { grid-template-columns: 180px minmax(0,1fr); }

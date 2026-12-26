@@ -1,5 +1,6 @@
 import { useLayoutEffect, type ReactElement } from 'react'
 import type { Story } from './journal/content'
+import { AdminLogin } from './Admin'
 import { Catalog, countLabel, listedStatuses, selectCatalog, types } from './Catalog'
 import { Home } from './Home'
 import { ProgramDetail } from './Programs'
@@ -120,6 +121,12 @@ export function resolvePage(path: string, query: URLSearchParams, data: CatalogS
     canonical: '/',
     schema: 'WebSite',
     content: <Home />,
+  }
+  if (path === '/admin') return {
+    title: 'Вход в админку — Grantbrain',
+    description: 'Вход в панель администратора Grantbrain по логину и паролю.',
+    indexable: false,
+    content: <AdminLogin />,
   }
   if (path === '/catalog') return catalogPage(query, data, saved)
   if (/^\/program\/[a-z0-9-]+$/.test(path)) {

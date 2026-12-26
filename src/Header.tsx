@@ -162,7 +162,7 @@ export function Header({ path, savedOnly }: { path: string; savedOnly: boolean }
               <Icon name="bookmark" />
               Избранное ({saved.length})
             </a>
-            {user.admin && <a href="#/admin"><Icon name="tune" />Админка</a>}
+            {user.admin && <a href="/admin"><Icon name="tune" />Админка</a>}
             {booking && (
               <a href="#/confirmation">
                 <Icon name="videocam" />

@@ -10,7 +10,7 @@ export function isAdmin(user) {
 }
 
 export function isDashboardAdmin(user) {
-  return Boolean(isAdmin(user) && user.email_verified && user.admin_verified_at && user.session_verified_at)
+  return Boolean(isAdmin(user) && user.email_verified)
 }
 
 export function publicCatalog(snapshot) {
