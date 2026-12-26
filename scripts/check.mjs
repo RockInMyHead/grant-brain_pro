@@ -309,6 +309,8 @@ try {
   await $('.applications-empty').waitFor()
   await $('.user-toggle').click()
   await $('.dropdown .signout').waitFor()
+  assert.equal(await $('.dropdown a[href="/admin"]').count(), 0)
+  assert.equal(await $('.dropdown').getByText('Админка').count(), 0)
   await checkPage(page)
   await $('.dropdown .signout').click()
   await $('.home').waitFor()
