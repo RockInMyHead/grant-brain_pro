@@ -17,7 +17,7 @@ const exclusions = {
 }
 type Exclusion = keyof typeof exclusions
 const exclusionIds = Object.keys(exclusions) as Exclusion[]
-const kinds = { program: 'Карточка', catalog: 'Каталог', info: 'Раздел' }
+const kinds = { article: 'Статья', program: 'Карточка', catalog: 'Каталог', info: 'Раздел' }
 type Entry = {
   path: string
   title: string

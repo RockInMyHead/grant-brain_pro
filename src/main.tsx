@@ -1,5 +1,4 @@
-import { Sources } from './Sources'
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/onest'
 import '@fontsource-variable/playfair-display/wght-italic.css'
@@ -17,9 +16,12 @@ import { loginRoute } from './session'
 import { resolvePage, PageMetadata, missingPage } from './PublicPage'
 import { Admin, AdminAccess, AdminVerification } from './Admin'
 import { Applications, Apply } from './Programs'
-import { isPublicRoute, navigate, readRoute } from './routes'
+import { isJournal, isPublicRoute, navigate, readRoute } from './routes'
+
+const Journal = lazy(() => import('./journal/Journal'))
 
 import './live.css'
+import './journal/journal.css'
 
 const root = document.getElementById('root')!
 const origin = root.dataset.origin || ''
@@ -29,7 +31,7 @@ function Appointments() {
   const { booking, mutate } = useSession()
   const [error, setError] = useState('')
   return (
-    <main className="container sources-page">
+    <main className="container appointments-page">
       <h1>Консультации</h1>
       <section>
         {booking ? (
@@ -104,6 +106,12 @@ function App() {
       {!user.admin ? <AdminAccess /> : user.dashboardAdmin ? <Admin tab={tab} /> : <AdminVerification />}
     </>
   }
+  const path = route.split('?', 1)[0]
+  if (isJournal(path)) return (
+    <Suspense fallback={null}>
+      <Journal key={path} path={path} origin={origin} />
+    </Suspense>
+  )
   return <CatalogProvider><Site route={route} /></CatalogProvider>
 }
 
@@ -123,7 +131,7 @@ function Site({ route }: { route: string }) {
     savedOnly || applying || ['/account', '/applications', '/booking', '/confirmation'].includes(path)
   const destination = query.get('next') || '/account'
   const next =
-    /^\/(account|applications|booking|confirmation|catalog|about|sources|admin|apply\/[a-z0-9-]+|program\/[a-z0-9-]+)?(\?[^#]*)?$/.test(
+    /^\/(account|applications|booking|confirmation|catalog|journal(?:\/[a-z0-9-]+)?|admin|apply\/[a-z0-9-]+|program\/[a-z0-9-]+)?(\?[^#]*)?$/.test(
       destination,
     )
       ? destination
@@ -155,9 +163,6 @@ function Site({ route }: { route: string }) {
         break
       case '/account':
         content = <Account />
-        break
-      case '/sources':
-        content = user?.admin ? <Sources /> : <Redirect to="/catalog" />
         break
       case '/applications':
         content = <Applications />

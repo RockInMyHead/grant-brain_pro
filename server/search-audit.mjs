@@ -1,7 +1,7 @@
 import { load } from 'cheerio'
 import robotsParser from 'robots-parser'
 import {
-  categoryNames, indexableProgram, listedStatuses, pageSize, prepareCatalog, programTypes,
+  categoryNames, indexableProgram, journalEntries, listedStatuses, pageSize, prepareCatalog, programTypes,
 } from '../dist/server/server-render.js'
 import { publicPages } from './public-pages.mjs'
 
@@ -18,6 +18,7 @@ const definitions = [
   ['jsonld', 'geo', 'Разметка JSON-LD', 'Проверьте JSON-LD в body, тип страницы, название, описание и адрес в графе Schema.org.'],
   ['itemList', 'geo', 'Списки программ', 'Сверьте число программ, порядок, названия и ссылки ItemList с опубликованными карточками подборки.'],
   ['citation', 'geo', 'Ссылки на первоисточники', 'Сверьте citation с видимыми ссылками в карточке. Укажите официальный источник программы.'],
+  ['editorial', 'geo', 'Статьи журнала', 'Проверьте объём статьи, обложку и соответствие ссылок на документы в тексте и JSON-LD.'],
   ['freshness', 'geo', 'Проверка за последние 7 дней', 'Проверьте страницу организатора и дату последней проверки первоисточника в карточке.', 'warning'],
 ]
 
@@ -30,7 +31,8 @@ const plain = value => String(value ?? '').replace(/\s+/gu, ' ').trim()
 function inventory({ programs, regions }) {
   const targets = [
     { path: '/', kind: 'info', publish: true },
-    { path: '/about', kind: 'info', publish: true },
+    { path: '/journal', kind: 'info', publish: true },
+    ...journalEntries.map(({ path }) => ({ path, kind: 'article', publish: true })),
   ]
   const totals = new Map([['/catalog', 0]])
   const regionPath = region => '/catalog?' + new URLSearchParams({ region })
@@ -112,10 +114,10 @@ function entityFor($, target, url, description) {
     return null
   }
   const type = target.kind === 'program' ? 'WebPage' : target.kind === 'catalog' ? 'CollectionPage'
-    : target.path === '/' ? 'WebSite' : 'AboutPage'
+    : target.path === '/' ? 'WebSite' : target.kind === 'article' ? 'BlogPosting' : 'CollectionPage'
   const entity = Array.isArray(data?.['@graph']) && data['@graph'].find(item => item?.['@type'] === type)
   const expectedName = type === 'WebSite' ? 'Grantbrain'
-    : target.kind === 'program' ? $('main h1').text() : $('head title').first().text()
+    : ['program', 'article'].includes(target.kind) ? $('main h1').text() : $('head title').first().text()
   return data?.['@context'] === 'https://schema.org' && entity && entity.url === url &&
     plain(entity.name) && plain(entity.name) === plain(expectedName) &&
     description && plain(entity.description) === description ? entity : null
@@ -240,6 +242,14 @@ export function auditSite({ snapshot, template, origin, onProgress = () => {} })
       entity = entityFor($, target, url, text)
       test(page, 'jsonld', entity)
       if (target.kind === 'catalog') test(page, 'itemList', matchingList($, entity, target, origin))
+      if (target.kind === 'article') {
+        const links = $('.story-links a').toArray().map(link => $(link).attr('href'))
+        const size = $('.story-copy section p').text().replace(/\s/gu, '').length
+        test(page, 'editorial', size >= 2000 && entity?.headline === $('main h1').text() &&
+          entity.image === origin + $('.story-hero img.journal-cover').attr('src') &&
+          links.length >= 2 && Array.isArray(entity.citation) && entity.citation.length === links.length &&
+          links.every(href => entity.citation.includes(href)))
+      }
     }
 
     if (target.program) {

@@ -200,7 +200,7 @@ function ProgramSource({ program }: { program: Program }) {
           )}
         </div>
       </div>
-      <a className="program-link" href="/about">Как проверяются сведения</a>
+      <a className="program-link" href="/journal/pravila-otbora">Как проверить условия отбора</a>
     </section>
   )
 }

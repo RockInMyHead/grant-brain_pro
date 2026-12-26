@@ -3,7 +3,6 @@ import {
   Bookmark,
   Icon,
   useCatalog,
-  useSession,
   states,
   types as typeNames,
   type CatalogState,
@@ -295,7 +294,6 @@ export function Catalog({ query, selection }: {
   query: URLSearchParams
   selection: ReturnType<typeof selectCatalog>
 }) {
-  const { user } = useSession()
   const { programs, feeds } = useCatalog()
   const {
     heading, page, pageCount, total, breakdown, current, regions, region, sort, selectedKinds, selectedStates,
@@ -351,16 +349,12 @@ export function Catalog({ query, selection }: {
           <button onClick={() => update('source', '')}>
             {feeds.find((f) => f.id === source)?.name} ×
           </button>
-        ) : user?.admin ? (
-          <a href="#/sources">
-            Источники и проверка данных <Icon name="arrow_forward" size={17} />
-          </a>
         ) : (
-          <a href="/about">
-            Как проверяются данные <Icon name="arrow_forward" size={17} />
+          <a href="/journal/kak-nayti-podderzhku">
+            Как выбрать программу <Icon name="arrow_forward" size={17} />
           </a>
         )}
-        <span>Для записей из индекса ГИСП уточняйте приём у организатора.</span>
+        <span>Перед подачей сверьте сроки и условия на сайте организатора.</span>
       </div>
       <form
         className="catalog-search"

@@ -9,6 +9,8 @@ const canonical = 'https://grantbrain.ru'
 function inspect(html, robots, path) {
   const $ = load(html)
   assert.equal($('main').length, 1, path)
+  assert.equal($('a[href]').toArray().filter(node =>
+    /^\/?(?:#\/|\/)(?:about|sources)(?:[/?#]|$)/.test($(node).attr('href'))).length, 0, path)
   const headings = $('h1,h2,h3').toArray()
   assert.deepEqual(headings.map((node) => node.name), ['h1', 'h2', 'h3'], path)
   for (const node of headings) {
@@ -59,6 +61,84 @@ function checkListing({ document: $, entity }, programs, path) {
   })
 }
 
+function checkJournalIndex({ document: $, entity }) {
+  assert.equal(entity['@type'], 'CollectionPage')
+  assert.equal(entity.url, canonical + '/journal')
+  const list = entity.mainEntity
+  assert.equal(list['@type'], 'ItemList')
+  assert.equal(list.numberOfItems, 12)
+  assert.equal(list.itemListElement.length, 12)
+  assert.equal($('.journal-front a[data-story]').length, 3)
+  assert.equal($('.journal-grid a[data-story]').length, 9)
+  const stories = new Map()
+  $('main a[data-story]').each((i, node) => {
+    const link = $(node)
+    const path = link.attr('href')
+    assert.match(path, /^\/journal\/[a-z0-9-]+$/)
+    const title = link.find('h2,.journal-title').text().trim()
+    const image = link.find('.journal-art img')
+    assert(image.attr('alt')?.trim(), path)
+    const cover = image.attr('src')
+    assert.match(cover, /^\/assets\/[\w.-]+\.webp$/, path)
+    const entry = list.itemListElement[i]
+    assert.equal(entry['@type'], 'ListItem', path)
+    assert.equal(entry.position, i + 1, path)
+    assert.equal(entry.name, title, path)
+    assert.equal(entry.url, canonical + path, path)
+    stories.set(path, { title, cover })
+  })
+  assert.equal(stories.size, 12)
+  for (const field of ['title', 'cover']) {
+    assert.equal(new Set([...stories.values()].map(row => row[field])).size, stories.size, field)
+  }
+  return stories
+}
+
+async function checkStory({ document: $, entity }, path, story, get, seen) {
+  assert.equal(entity['@type'], 'BlogPosting', path)
+  assert.equal(entity.headline, story.title, path)
+  assert.equal(entity.isPartOf.url, canonical + '/journal', path)
+  assert.equal(entity.image, canonical + story.cover, path)
+  assert.equal($('main h1').text().trim(), story.title, path)
+  assert.equal(entity.datePublished, $('.story-hero time').attr('datetime'), path)
+  assert.equal(entity.datePublished, $('head meta[property="article:published_time"]').attr('content'), path)
+  assert.equal(entity.articleSection, $('.story-hero .journal-byline span').first().text(), path)
+  assert(Number.isFinite(Date.parse(entity.datePublished)), path)
+  const title = $('head title').text()
+  const description = $('head meta[name=description]').attr('content')
+  assert(title.includes(story.title), path)
+  assert.equal(entity.description, description, path)
+  assert(!seen.descriptions.has(description), 'Repeated description at ' + path)
+  seen.descriptions.add(description)
+  const og = key => $('head meta[property="og:' + key + '"]').attr('content')
+  assert.equal(og('title'), title, path)
+  assert.equal(og('description'), description, path)
+  assert.equal(og('url'), canonical + path, path)
+  assert.equal(og('type'), 'article', path)
+  assert.equal(og('image'), canonical + story.cover, path)
+  assert.equal(og('image:alt'), $('.story-hero .journal-art img').attr('alt'), path)
+  assert.equal($('.story-hero .journal-art img').attr('src'), story.cover, path)
+  const cover = await get(story.cover)
+  assert.equal(cover.status, 200, path)
+  assert.equal(cover.headers.get('content-type'), 'image/webp', path)
+  const bytes = Buffer.from(await cover.arrayBuffer())
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF', path)
+  assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', path)
+
+  // Count prose only, excluding the title, summary, checklists, sources and navigation.
+  const paragraphs = $('.story-copy section[id^="part-"] > p').toArray()
+    .map(node => $(node).text().replace(/\s+/gu, ' ').trim())
+  assert(paragraphs.join('').replace(/\s/gu, '').length >= 2000, 'Short article at ' + path)
+  for (const paragraph of paragraphs) {
+    assert(!seen.paragraphs.has(paragraph), 'Repeated paragraph at ' + path)
+    seen.paragraphs.add(paragraph)
+  }
+  const sources = $('.story-links a').toArray().map(node => $(node).attr('href'))
+  assert(sources.length >= 2 && sources.every(href => /^https:\/\//.test(href)), path)
+  assert.deepEqual(entity.citation, sources, path)
+  assert.equal($('.story-action[href^="/catalog"]').length, 1, path)
+}
+
 test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap', async (t) => {
   const app = await fixture({ publicOrigin: canonical })
   t.after(() => app.close())
@@ -79,9 +159,16 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
     const bot = await crawl('/', 200, { headers: { 'User-Agent': agent } })
     assert(bot.html === homeHTML, 'Different HTML for ' + agent)
   }
-  const { document: about } = await crawl('/about')
-  assert.match(about('main').text(), /ГИСП/)
-  assert.match(about('main').text(), /Как подать заявку/)
+  assert.equal(home('.main-nav a[href="/journal"]').length, 1)
+  for (const oldPath of ['/about', '/sources', '/about/', '/sources/']) {
+    for (const query of ['', '?utm_source=archive&ref=42']) {
+      const moved = await get(oldPath + query, { redirect: 'manual' })
+      assert.equal(moved.status, 301, oldPath)
+      assert.equal(moved.headers.get('location'), '/journal' + query, oldPath)
+    }
+  }
+  const stories = checkJournalIndex(await crawl('/journal?utm_source=archive'))
+  const seen = { paragraphs: new Set(), descriptions: new Set() }
 
   const robots = await get('/robots.txt')
   assert.equal(robots.status, 200)
@@ -93,7 +180,9 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
   const urls = xml('loc').toArray().map((element) => new URL(xml(element).text()))
   assert(urls.every((url) => url.origin === canonical && !url.hash))
   assert.equal(new Set(urls.map((url) => url.href)).size, urls.length)
-  assert(urls.some((url) => url.pathname === '/about'))
+  assert(!urls.some(url => /^\/(about|sources)\/?$/.test(url.pathname)))
+  assert.deepEqual(new Set(urls.filter(url => url.pathname.startsWith('/journal')).map(url => url.href)),
+    new Set(['/journal', ...stories.keys()].map(path => canonical + path)))
   assert(urls.some((url) => url.pathname === '/catalog' && url.searchParams.has('region')))
   assert(urls.some((url) => url.pathname === '/catalog' && url.searchParams.has('kind')))
 
@@ -107,6 +196,7 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
     const page = await crawl(path)
     assert.equal(page.response.headers.get('x-robots-tag'), 'index,follow', path)
     assert.equal(page.entity.url, url.href, path)
+    if (stories.has(path)) await checkStory(page, path, stories.get(path), get, seen)
     if (url.pathname === '/catalog') {
       checkListing(page, programs, path)
       const region = url.searchParams.get('region')
@@ -140,7 +230,7 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
   const { document: escaped } = await crawl('/catalog?' + new URLSearchParams({ q: query }))
   assert.equal(escaped('[data-query-marker]').length, 0)
   assert.equal(escaped('main input[type=search]').attr('value'), query)
-  for (const path of ['/catalog?page=99999', '/program/program-does-not-exist', '/account']) {
+  for (const path of ['/catalog?page=99999', '/program/program-does-not-exist', '/journal/missing-article', '/account']) {
     const { response } = await crawl(path, 404)
     assert.match(response.headers.get('x-robots-tag'), /noindex/)
   }

@@ -8,8 +8,7 @@ export const nav = [
   ['/', 'Главная'],
   ['/catalog', 'Каталог программ'],
   ['/applications', 'Мои заявки'],
-  ['/about', 'О каталоге'],
-  ['/sources', 'Источники'],
+  ['/journal', 'Журнал'],
 ]
 
 export function Header({ path, savedOnly }: { path: string; savedOnly: boolean }) {
@@ -30,7 +29,7 @@ export function Header({ path, savedOnly }: { path: string; savedOnly: boolean }
       ? '/catalog'
       : path === '/confirmation'
         ? '/booking'
-        : path
+        : path.startsWith('/journal/') ? '/journal' : path
   const toggle = (key: string) => {
     trigger.current = document.activeElement as HTMLElement
     setPanel(panel === key ? '' : key)
@@ -73,16 +72,14 @@ export function Header({ path, savedOnly }: { path: string; savedOnly: boolean }
           className={'main-nav' + (panel === 'menu' ? ' opened' : '')}
           aria-label="Основная навигация"
         >
-          {nav
-            .filter(([href]) => (href !== '/sources' || user?.admin) && (path !== '/' || !['/about', '/sources'].includes(href)))
-            .map(([href, label]) => (
-              <a key={href} href={routeHref(href)} aria-current={active === href ? 'page' : undefined}>
-                {label}
-                {href === '/applications' && !!applications.length && (
-                  <small>{applications.length}</small>
-                )}
-              </a>
-            ))}
+          {nav.map(([href, label]) => (
+            <a key={href} href={routeHref(href)} aria-current={active === href ? 'page' : undefined}>
+              {label}
+              {href === '/applications' && !!applications.length && (
+                <small>{applications.length}</small>
+              )}
+            </a>
+          ))}
           {!user && (
             <a className="menu-register" href="#/register">
               Регистрация

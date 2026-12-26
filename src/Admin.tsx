@@ -378,7 +378,7 @@ export function Admin({ tab }: { tab: string | null }) {
             onClick={() => current === 'seo' && focusSection('seo')}>
             <Icon name="search" size={20} />SEO и GEO
           </a>
-          <a href="#/sources"><Icon name="description" size={20} />Источники</a>
+          <a href="/journal"><Icon name="description" size={20} />Журнал</a>
         </nav>
         <a className="admin-site-link" href="/"><Icon name="arrow_back" size={19} />На сайт</a>
       </aside>

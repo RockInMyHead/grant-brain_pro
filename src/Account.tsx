@@ -308,7 +308,6 @@ export function Auth({ action, next }: { action: AuthAction; next: string }) {
 
 export function Account() {
   const { user, applications, saved, booking, logout } = useSession()
-  const showSources = !!user?.admin
   const [signingOut, setSigningOut] = useState(false)
   const [openRecovery, setOpenRecovery] = useState(false)
   const [error, setError] = useState('')
@@ -373,20 +372,18 @@ export function Account() {
           <b>{saved.length}</b>
           <Icon name="arrow_forward" size={22} />
         </a>
-        {(booking || showSources) && (
-        <a href={booking ? '#/confirmation' : '#/sources'}>
+        <a href={booking ? '#/confirmation' : '/journal'}>
           <span>
-            <Icon name={booking ? 'videocam' : 'schedule'} size={26} />
+            <Icon name={booking ? 'videocam' : 'description'} size={26} />
           </span>
           <strong>
-            {booking ? 'Консультация' : 'Источники'}
+            {booking ? 'Консультация' : 'Журнал'}
             <small>
-              {booking ? booking.day + ' января в ' + booking.time + ' мск' : 'Обновление каталога'}
+              {booking ? booking.day + ' января в ' + booking.time + ' мск' : 'Советы для бизнеса'}
             </small>
           </strong>
           <Icon name="arrow_forward" size={22} />
         </a>
-        )}
       </nav>
       <div className="account-settings">
         <section aria-labelledby="account-profile-title">

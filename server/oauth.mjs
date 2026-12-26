@@ -160,7 +160,7 @@ export async function handleAuthGet(db, req, res, path) {
       })
       setOauthCookie(res, '', 0)
       const next = decodeURIComponent(nextRaw || '/account')
-      const safe = /^\/(account|applications|booking|confirmation|catalog|sources|admin)(\?[^#]*)?$/.test(next)
+      const safe = /^\/(account|applications|booking|confirmation|catalog|journal(?:\/[a-z0-9-]+)?|admin)(\?[^#]*)?$/.test(next)
         ? next
         : '/account'
       return redirect(res, '/#' + safe)

@@ -1,7 +1,7 @@
 import { publicCatalog } from './admin.mjs'
 import { snapshot } from './registry.mjs'
 import {
-  categoryNames, indexableProgram, listedStatuses, prepareCatalog, programTypes, renderPage,
+  categoryNames, indexableProgram, journalEntries, listedStatuses, prepareCatalog, programTypes, renderPage,
 } from '../dist/server/server-render.js'
 
 const escapes = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
@@ -16,7 +16,7 @@ export function configuredOrigin(value) {
 }
 
 function sitemap({ programs }, origin) {
-  const entries = [{ path: '/' }, { path: '/about' }]
+  const entries = [{ path: '/' }, { path: '/journal' }, ...journalEntries]
   const counts = new Map()
   function add(path) {
     counts.set(path, (counts.get(path) ?? 0) + 1)
@@ -45,6 +45,8 @@ export function publicPages({ db, template, origin, catalogSnapshot }) {
   let readAt = 0
   let sitemapBody
   const cache = new Map()
+  const journal = new Set(['/journal', ...journalEntries.map(entry => entry.path)])
+  const empty = { programs: [], regions: [], runs: [], feeds: [] }
   const root = `<div id="root" data-origin="${escape(origin)}"></div>`
   // Vite emits the module in the head. Keep CSS and metadata there and run the app after the HTML.
   const module = template.match(/<script type="module"[^>]*><\/script>/)?.[0] ?? ''
@@ -56,7 +58,7 @@ export function publicPages({ db, template, origin, catalogSnapshot }) {
         body: 'User-agent: *\nDisallow: /api/\n' + (origin ? '\nSitemap: ' + origin + '/sitemap.xml\n' : ''),
       }
     }
-    if (!data || (!catalogSnapshot && Date.now() - readAt > 60_000)) {
+    if (!journal.has(path) && (!data || (!catalogSnapshot && Date.now() - readAt > 60_000))) {
       data = prepareCatalog(publicCatalog(snapshot(db)))
       readAt = Date.now()
       sitemapBody = undefined
@@ -69,9 +71,9 @@ export function publicPages({ db, template, origin, catalogSnapshot }) {
       }
     }
     // Cache only public, unpersonalised HTML. Never store search terms or account parameters.
-    const cacheable = !query.size && ['/', '/catalog', '/about'].includes(path)
+    const cacheable = !query.size && (journal.has(path) || ['/', '/catalog'].includes(path))
     if (cacheable && cache.has(path)) return cache.get(path)
-    const { code, head, body, robots } = renderPage(path, query, data, origin ?? '')
+    const { code, head, body, robots } = renderPage(path, query, data ?? empty, origin ?? '')
     const html = shell.replace(/<title>[^<]*<\/title>/, () => head)
       .replace('<div id="root"></div>', () => body + root + module)
     const result = { code, type: 'text/html; charset=utf-8', body: html, robots }

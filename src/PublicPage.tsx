@@ -1,5 +1,5 @@
 import { useLayoutEffect, type ReactElement } from 'react'
-import { About } from './About'
+import type { Story } from './journal/content'
 import { Catalog, countLabel, listedStatuses, selectCatalog, types } from './Catalog'
 import { Home } from './Home'
 import { ProgramDetail } from './Programs'
@@ -11,12 +11,14 @@ type Metadata = {
   description?: string
   canonical?: string
   indexable?: boolean
-  schema?: 'WebSite' | 'CollectionPage' | 'WebPage' | 'AboutPage'
+  schema?: 'WebSite' | 'CollectionPage' | 'WebPage' | 'BlogPosting'
+  story?: Story
+  stories?: Story[]
   breadcrumbs?: string[]
   selection?: ReturnType<typeof selectCatalog>
   program?: Program
 }
-type Page = Metadata & { content: ReactElement; status?: number }
+export type Page = Metadata & { content: ReactElement; status?: number }
 type MetaProps = { page: Metadata; origin: string }
 
 export const missingPage: Page = {
@@ -119,14 +121,6 @@ export function resolvePage(path: string, query: URLSearchParams, data: CatalogS
     schema: 'WebSite',
     content: <Home />,
   }
-  if (path === '/about') return {
-    title: 'Как работает Grantbrain — источники и проверка мер поддержки',
-    description: 'Как Grantbrain проверяет официальные источники, что значат статусы приёма заявок и где найти актуальные условия грантов и субсидий для бизнеса.',
-    canonical: '/about',
-    schema: 'AboutPage',
-    breadcrumbs: ['Как работает Grantbrain'],
-    content: <About />,
-  }
   if (path === '/catalog') return catalogPage(query, data, saved)
   if (/^\/program\/[a-z0-9-]+$/.test(path)) {
     const p = data.programs.find(item => item.id === path.slice('/program/'.length))
@@ -140,7 +134,8 @@ export function robotsFor(page: Metadata, origin: string) {
 }
 
 export function PageHead({ page, origin }: MetaProps) {
-  const { title, description, canonical } = page
+  const { title, description, canonical, story, stories } = page
+  const cover = story || stories?.[0]
   const url = origin && canonical ? origin + canonical : ''
   const initial = import.meta.env.SSR ? { 'data-initial-head': '' } : {}
   return <>
@@ -150,14 +145,23 @@ export function PageHead({ page, origin }: MetaProps) {
       <meta {...initial} name="description" content={description} />
       <meta {...initial} property="og:title" content={title} />
       <meta {...initial} property="og:description" content={description} />
-      <meta {...initial} property="og:type" content="website" />
+      <meta {...initial} property="og:type" content={story ? 'article' : 'website'} />
+      {story && <>
+        <meta {...initial} property="article:published_time" content={story.published} />
+        <meta {...initial} property="article:section" content={story.topic} />
+        <meta {...initial} name="author" content="Grantbrain" />
+      </>}
       <meta {...initial} property="og:site_name" content="Grantbrain" />
       <meta {...initial} property="og:locale" content="ru_RU" />
     </>}
     {url && <>
       <link {...initial} rel="canonical" href={url} />
       <meta {...initial} property="og:url" content={url} />
-      <meta {...initial} property="og:image" content={origin + sky} />
+      <meta {...initial} property="og:image" content={origin + (cover?.cover || sky)} />
+      {cover && <>
+        <meta {...initial} property="og:image:alt" content={cover.alt} />
+        <meta {...initial} name="twitter:card" content="summary_large_image" />
+      </>}
     </>}
   </>
 }
@@ -197,6 +201,24 @@ export function PageSchema({ page, origin }: MetaProps) {
       ...(p.details?.links.map(link => link.url) ?? []),
     ].filter(Boolean))]
   }
+  if (page.stories) {
+    entity.mainEntity = {
+      '@type': 'ItemList', name: 'Журнал Grantbrain', numberOfItems: page.stories.length,
+      itemListElement: page.stories.map((post, i) => ({
+        '@type': 'ListItem', position: i + 1, name: post.title, url: origin + post.path,
+      })),
+    }
+  }
+  if (page.story) {
+    const post = page.story
+    const publisher = { '@type': 'Organization', name: 'Grantbrain', url: origin + '/' }
+    Object.assign(entity, {
+      name: post.title, headline: post.title, mainEntityOfPage: url,
+      articleSection: post.topic, author: publisher, publisher, datePublished: post.published,
+      wordCount: post.words, image: origin + post.cover, citation: post.links.map(link => link.url),
+      isPartOf: { '@type': 'CollectionPage', name: 'Журнал Grantbrain', url: origin + '/journal', isPartOf: site },
+    })
+  }
   const graph = [entity]
   if (breadcrumbs?.length) graph.push({
     '@type': 'BreadcrumbList',
@@ -204,7 +226,7 @@ export function PageSchema({ page, origin }: MetaProps) {
       { '@type': 'ListItem', position: 1, name: 'Главная', item: origin + '/' },
       ...breadcrumbs.map((name, i) => ({
         '@type': 'ListItem', position: i + 2, name,
-        item: i === breadcrumbs.length - 1 ? url : origin + '/catalog',
+        item: i === breadcrumbs.length - 1 ? url : origin + (page.story ? '/journal' : '/catalog'),
       })),
     ],
   })

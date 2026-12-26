@@ -29,9 +29,5 @@
     ["Что значит «Уточните приём»?","В источнике пока нет подтверждения, что идёт набор."],
     ["Что делать, если сумма не указана?","Откройте документы программы или уточните лимит у организатора."]
   ],
-  "exampleUrls": ["https://fest.hse.ru/accelerator","https://frp-33.ru/regionalnye-zajmy/oborotnye-sredstva/","https://app.ivfrt.ru/"],
-  "sources": [
-    ["Фонды, ведомства и операторы","Условия, сроки и документы берём из опубликованных материалов.","Корпорация МСП","https://corpmsp.ru/support/organisations/reestroip/"],
-    ["Справочный индекс","Когда приём не подтверждён, сверьте его с публикацией организатора.","Навигатор ГИСП","https://gisp.gov.ru/nmp/"]
-  ]
+  "exampleUrls": ["https://fest.hse.ru/accelerator","https://frp-33.ru/regionalnye-zajmy/oborotnye-sredstva/","https://app.ivfrt.ru/"]
 }

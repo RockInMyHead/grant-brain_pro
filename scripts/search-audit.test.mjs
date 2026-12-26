@@ -48,7 +48,7 @@ test('Аудит сверяет страницы из реального рее�
   assert(pages.every(page => page.title && page.description && page.headings.join() === '1,1,1'))
   assert(pages.every(page => page.canonical === origin + page.path))
   assert.equal(lookup.get('/').inSitemap, true)
-  assert.equal(lookup.get('/about').indexable, true)
+  assert.equal(lookup.get('/journal').indexable, true)
   assert.equal(lookup.get('/catalog?page=2').inSitemap, false)
   assert.equal(lookup.get('/catalog?page=2').indexable, true)
   const linked = lookup.get('/program/' + official.id)

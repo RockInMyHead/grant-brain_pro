@@ -62,7 +62,7 @@ export function Home() {
 
       {regions.length > 0 && <aside className="welcome-mobile welcome-trust">
         <strong><Icon name="location_on" size={17} />{regions.length} регионов в каталоге</strong>
-        <a href="/about"><Icon name="calendar_month" size={17} />Сроки и условия у организаторов</a>
+        <a href="/journal/pravila-otbora"><Icon name="calendar_month" size={17} />Как проверить условия и сроки</a>
       </aside>}
 
       <section className="welcome-section">
@@ -131,12 +131,11 @@ export function Home() {
       </section>
 
       <section className="welcome-mobile welcome-sources">
-        <strong className="welcome-title">Откуда сведения</strong><p>В карточке видны источник и дата проверки, а срок подачи указан отдельно.</p>
-        <div>{content.sources.map(([name, description, label, url], index) =>
-          <article key={name}><Icon name={index === 0 ? 'verified' : 'info'} size={20} />
-            <div><strong className="welcome-subtitle">{name}</strong><p>{description}</p><a href={url}>{label}</a></div>
-          </article>,
-        )}</div>
+        <strong className="welcome-title">В журнале Grantbrain</strong>
+        <div>
+          <article><Icon name="search" size={20} /><a href="/journal/kak-nayti-podderzhku">Где искать поддержку для бизнеса</a></article>
+          <article><Icon name="description" size={20} /><a href="/journal/dokumenty-na-subsidiyu">Как собрать документы на субсидию</a></article>
+        </div>
       </section>
 
       <section className="welcome-mobile welcome-account">
@@ -163,7 +162,7 @@ export function Home() {
 
       <footer className="welcome-footer">
         <a className="brand" href="/"><img src={logo} alt="" />Grantbrain</a>
-        <a href="/about">Как работает Grantbrain</a>
+        <a href="/journal">Журнал для бизнеса</a>
         <a href="/catalog">Каталог мер поддержки</a>
       </footer>
     </main>

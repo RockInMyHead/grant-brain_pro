@@ -87,7 +87,11 @@ export function start({
         return json(res, 200, await handle(req, res, path.slice(4)))
       }
       check(req.method === 'GET' || req.method === 'HEAD', 'Метод не поддерживается.', 405)
-      if (path === '/index.html' || /^\/(catalog|about|program\/[a-z0-9-]+)\/$/.test(path)) {
+      if (/^\/(about|sources)\/?$/.test(path)) {
+        res.writeHead(301, { Location: '/journal' + search })
+        return res.end()
+      }
+      if (path === '/index.html' || /^\/(catalog|journal(?:\/[a-z0-9-]+)?|program\/[a-z0-9-]+)\/$/.test(path)) {
         res.writeHead(308, { Location: (path === '/index.html' ? '/' : path.slice(0, -1)) + search })
         return res.end()
       }

@@ -56,7 +56,7 @@ try {
   }
 
   async function go(path, selector) {
-    const publicRoute = !path || /^(catalog(?:\?|$)|program\/|about$)/.test(path)
+    const publicRoute = !path || /^(catalog(?:\?|$)|program\/|journal(?:\/|$))/.test(path)
     await page.goto(app.origin + (publicRoute ? '/' : '/#/') + path)
     await $('#root main').waitFor()
     await $(selector).first().waitFor()
@@ -111,11 +111,62 @@ try {
   await staticPage.locator('.catalog-row a[href^="/program/"]').first().click()
   await staticPage.locator('.program-conditions').waitFor()
   await checkPage(staticPage)
+  await staticPage.goto(app.origin + '/journal')
+  await checkPage(staticPage)
+  assert.equal(await staticPage.locator('main a[data-story]').count(), 12)
+  const feature = staticPage.locator('.journal-front a[data-story]').first()
+  const storyPath = await feature.getAttribute('href')
+  assert.match(storyPath, /^\/journal\/[a-z0-9-]+$/)
+  await feature.click()
+  await staticPage.locator('.story-copy').waitFor()
+  await checkPage(staticPage)
+  assert.equal(new URL(staticPage.url()).pathname, storyPath)
   await staticPage.close()
-  await go('sources', '.catalog')
-  assert.equal(await $('.sources-page').count(), 0)
-  await go('about', '.about-page')
-  assert.equal(await $('.about-page a[href="/#/sources"]').count(), 0)
+  for (const legacy of ['sources', 'about']) {
+    await go(legacy, '#root .journal-heading')
+    assert.equal(page.url(), app.origin + '/journal')
+  }
+  const themes = $('.journal-filters button')
+  const library = $('.journal-grid a[data-story]')
+  const allStories = new Set(await $('main a[data-story]').evaluateAll(links => links.map(a => a.pathname)))
+  assert.equal(allStories.size, 12)
+  assert.equal(await themes.count(), 4)
+  const filtered = new Set()
+  for (let i = 1; i < 4; i++) {
+    const control = themes.nth(i)
+    await control.click()
+    assert.equal(await control.getAttribute('aria-pressed'), 'true')
+    assert.equal(await library.count(), 4)
+    const topic = await control.textContent()
+    for (const [path, label] of await library.evaluateAll(links => links.map(a =>
+      [a.pathname, a.querySelector('.journal-byline span').textContent]))) {
+      assert.equal(label, topic, path)
+      filtered.add(path)
+    }
+  }
+  assert.deepEqual(filtered, allStories)
+  await themes.first().click()
+  assert.equal(await library.count(), 9)
+  await $('.journal-front a[data-story]').first().click()
+  await $('#root .story-copy').waitFor()
+  assert.equal(page.url(), app.origin + storyPath)
+  const firstCheck = $('#root .story-checks label').first()
+  await firstCheck.click()
+  assert(await firstCheck.locator('input').isChecked())
+  await page.reload()
+  await $('#root .story-checks input:checked').first().waitFor({ state: 'attached' })
+  assert(await firstCheck.locator('input').isChecked())
+  await firstCheck.click()
+  assert.equal(await $('#root .story-checks input:checked').count(), 0)
+  await go('journal/sofinansirovanie', '#root .story-calc')
+  await $('.story-calc input').first().fill('10 000 000')
+  await $('.story-calc input').last().fill('20')
+  const contribution = async () => (await $('.story-calc output').innerText()).replace(/\s/gu, '')
+  assert.equal(await contribution(), 'Взносот2500000₽')
+  await $('.story-calc select').selectOption('support')
+  assert.equal(await contribution(), 'Взносот2000000₽')
+  await $('.story-calc input').last().fill('12.5')
+  assert(!(await contribution()).startsWith('Взносот'))
   await go('', '.welcome-kinds')
   assert.equal(await $('.welcome-kind').count(), 4)
   assert.equal(await $('.welcome-topic').count(), 3)
@@ -208,20 +259,20 @@ try {
   assert(accelerators.length)
   for (const href of accelerators) assert.equal(lookup(href).type, 'Акселератор')
   await go('admin', '.admin-denied')
-  await go('confirmation', '.sources-page')
-  await go('sources', '.sources-page')
+  await go('confirmation', '.appointments-page')
+  await go('sources', '#root .journal-heading')
+  assert.equal(page.url(), app.origin + '/journal')
   const sample = items.find(
-    (p) => p.source === 'gisp-index' && p.region && p.region !== 'Вся Россия' && canStart(p),
+    (p) => p.source === 'gisp-index' && p.regions.some(name => name !== 'Вся Россия') && canStart(p),
   )
   if (sample) {
-    await $('.coverage-search input').fill(sample.region)
-    await $('.coverage-grid a').first().click()
-    await $('.catalog-row').first().waitFor()
+    const selected = sample.regions.find(name => name !== 'Вся Россия')
+    await go('catalog?' + new URLSearchParams({ region: selected }), '.catalog-row')
     const rows = await $('.catalog-row a[href^="/program/"]').evaluateAll((links) =>
       links.map((a) => a.getAttribute('href')),
     )
     const region = new URL(page.url()).searchParams.get('region')
-    assert(region)
+    assert.equal(region, selected)
     for (const row of rows) assert(lookup(row).regions.includes(region))
     await go('program/' + sample.id, '[data-program="' + sample.id + '"]')
     const hrefs = await $('.program-conditions .program-link').evaluateAll((links) =>
@@ -237,8 +288,8 @@ try {
       ['apply/' + first.id, '[name=withdraw]'],
       ['apply/' + other.id, '[name=save]'],
       ['catalog', '.catalog-row'],
-      ['about', '.about-page'],
-      ['sources', '.sources-page'],
+      ['journal', '.journal-heading'],
+      [storyPath.slice(1), '.story-copy'],
       ...featured.map(({ id }) => ['program/' + id, '[data-program="' + id + '"]']),
       ['', '.welcome-kinds'],
     ]) {

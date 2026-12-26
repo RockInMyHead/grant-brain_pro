@@ -1,11 +1,16 @@
 export function readRoute() {
-  return location.hash.startsWith('#/') ? location.hash.slice(1) : location.pathname + location.search
+  const route = location.hash.startsWith('#/') ? location.hash.slice(1) : location.pathname + location.search
+  return /^\/(about|sources)\/?(?:\?|$)/.test(route) ? '/journal' : route
+}
+
+export function isJournal(path: string) {
+  return path === '/journal' || /^\/journal\/[a-z0-9-]+$/.test(path)
 }
 
 export function isPublicRoute(route: string) {
   const [path] = route.split('?', 1)
   return (
-    path === '/' || path === '/catalog' || path === '/about' || /^\/program\/[a-z0-9-]+$/.test(path)
+    path === '/' || path === '/catalog' || isJournal(path) || /^\/program\/[a-z0-9-]+$/.test(path)
   )
 }
 
