@@ -354,7 +354,6 @@ export function Catalog({ query, selection }: {
             Как выбрать программу <Icon name="arrow_forward" size={17} />
           </a>
         )}
-        <span>Перед подачей сверьте сроки и условия на сайте организатора.</span>
       </div>
       <form
         className="catalog-search"
