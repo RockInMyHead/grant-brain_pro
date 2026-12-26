@@ -296,7 +296,7 @@ export function Catalog({ query, selection }: {
 }) {
   const { programs, feeds } = useCatalog()
   const {
-    heading, page, pageCount, total, breakdown, current, regions, region, sort, selectedKinds, selectedStates,
+    heading, page, pageCount, total, current, regions, region, sort, selectedKinds, selectedStates,
     min, max, invalidRange, onlySaved, emptySaved, source, search,
   } = selection
   const listedRegions = new Set(programs.filter((p) => listedStatuses.includes(p.status)).flatMap((p) => p.regions))
@@ -467,7 +467,6 @@ export function Catalog({ query, selection }: {
               />
             </div>
           </div>
-          {breakdown && <p className="catalog-breakdown">{breakdown}</p>}
           {current.map((p, i) => (
             <CatalogRow program={p} key={p.id} lazy={i > 2} />
           ))}

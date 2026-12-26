@@ -242,13 +242,6 @@
 .catalog-toolbar > div {
   color: var(--catalog-note);
 }
-.catalog-breakdown {
-  color: var(--catalog-note);
-  font-size: 14px;
-  line-height: 1.5;
-  margin: -8px 0 19px;
-  text-wrap: pretty;
-}
 .catalog-row {
   position: relative;
   display: grid;
