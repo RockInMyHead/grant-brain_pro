@@ -139,9 +139,6 @@ function ProgramSource({ program }: { program: Program }) {
                 </li>
               ))}
           </ul>
-          <p>
-            Официальная страница проверена <DateLabel value={details.checked} time />.
-          </p>
         </div>
       )}
       {indexSummary && (!details || !details.stages.length) && (
