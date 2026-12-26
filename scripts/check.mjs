@@ -115,7 +115,8 @@ try {
   await checkPage(staticPage)
   await staticPage.goto(app.origin + '/journal')
   await checkPage(staticPage)
-  assert.equal(await staticPage.locator('main a[data-story]').count(), 12)
+  const journalSize = await staticPage.locator('main a[data-story]').count()
+  assert(journalSize >= 15)
   const feature = staticPage.locator('.journal-front a[data-story]').first()
   const storyPath = await feature.getAttribute('href')
   assert.match(storyPath, /^\/journal\/[a-z0-9-]+$/)
@@ -131,14 +132,14 @@ try {
   const themes = $('.journal-filters button')
   const library = $('.journal-grid a[data-story]')
   const allStories = new Set(await $('main a[data-story]').evaluateAll(links => links.map(a => a.pathname)))
-  assert.equal(allStories.size, 12)
+  assert.equal(allStories.size, journalSize)
   assert.equal(await themes.count(), 4)
   const filtered = new Set()
   for (let i = 1; i < 4; i++) {
     const control = themes.nth(i)
     await control.click()
     assert.equal(await control.getAttribute('aria-pressed'), 'true')
-    assert.equal(await library.count(), 4)
+    assert(await library.count() >= 5)
     const topic = await control.textContent()
     for (const [path, label] of await library.evaluateAll(links => links.map(a =>
       [a.pathname, a.querySelector('.journal-byline span').textContent]))) {
@@ -148,7 +149,7 @@ try {
   }
   assert.deepEqual(filtered, allStories)
   await themes.first().click()
-  assert.equal(await library.count(), 9)
+  assert.equal(await library.count(), journalSize - 3)
   await $('.journal-front a[data-story]').first().click()
   await $('#root .story-copy').waitFor()
   assert.equal(page.url(), app.origin + storyPath)

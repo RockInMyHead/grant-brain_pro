@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { load } from 'cheerio'
 import { fixture } from './fixture.mjs'
+import application from '../src/journal/application.json' with { type: 'json' }
+import industry from '../src/journal/industry.json' with { type: 'json' }
+import startup from '../src/journal/startup.json' with { type: 'json' }
 
 const canonical = 'https://grantbrain.ru'
 
@@ -62,14 +65,16 @@ function checkListing({ document: $, entity }, programs, path) {
 }
 
 function checkJournalIndex({ document: $, entity }) {
+  const expected = [...application, ...industry, ...startup].map(story => '/journal/' + story.slug)
+  assert(expected.length >= 15)
   assert.equal(entity['@type'], 'CollectionPage')
   assert.equal(entity.url, canonical + '/journal')
   const list = entity.mainEntity
   assert.equal(list['@type'], 'ItemList')
-  assert.equal(list.numberOfItems, 12)
-  assert.equal(list.itemListElement.length, 12)
+  assert.equal(list.numberOfItems, expected.length)
+  assert.equal(list.itemListElement.length, expected.length)
   assert.equal($('.journal-front a[data-story]').length, 3)
-  assert.equal($('.journal-grid a[data-story]').length, 9)
+  assert.equal($('.journal-grid a[data-story]').length, expected.length - 3)
   const stories = new Map()
   $('main a[data-story]').each((i, node) => {
     const link = $(node)
@@ -87,7 +92,7 @@ function checkJournalIndex({ document: $, entity }) {
     assert.equal(entry.url, canonical + path, path)
     stories.set(path, { title, cover })
   })
-  assert.equal(stories.size, 12)
+  assert.deepEqual([...stories.keys()].sort(), expected.sort())
   for (const field of ['title', 'cover']) {
     assert.equal(new Set([...stories.values()].map(row => row[field])).size, stories.size, field)
   }
@@ -137,6 +142,9 @@ async function checkStory({ document: $, entity }, path, story, get, seen) {
   assert(sources.length >= 2 && sources.every(href => /^https:\/\//.test(href)), path)
   assert.deepEqual(entity.citation, sources, path)
   assert.equal($('.story-action[href^="/catalog"]').length, 1, path)
+  assert.equal($('.story-copy figure figcaption').length, 1, path)
+  assert.equal($('.story-checks input[type=checkbox]').length, 3, path)
+  if (path === '/journal/podbor-po-inn') assert.equal($('.story-copy a[href="/podbor"]').length, 1)
 }
 
 test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap', async (t) => {

@@ -156,6 +156,7 @@ export function InnSearch() {
         <div>
           <h2>Как работает подбор</h2>
           <p>Сначала проверяем <a target="_blank" rel="noopener noreferrer" href={sources.rmsp[1]}>реестр МСП</a>. Если данных нет, обращаемся к сервису <a target="_blank" rel="noopener noreferrer" href={sources.pb[1]}>«Прозрачный бизнес»</a>. Сравниваем сведения о компании или ИП с условиями федеральных и региональных программ.</p>
+          <a href="/journal/podbor-po-inn">Разбор на примере пекарни <Icon name="arrow_forward" size={17} /></a>
         </div>
         <div>
           <h3>Что ещё нужно проверить</h3>
