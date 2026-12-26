@@ -113,7 +113,7 @@ function programPage(p: Program): Page {
   }
 }
 
-// Only public paths are resolved here. User profiles, drafts and admin data stay client-side.
+// Only public paths are resolved here. User profiles and admin data stay client-side.
 export function resolvePage(path: string, query: URLSearchParams, data: CatalogState, saved: string[]): Page {
   if (path === '/') return {
     title: 'Гранты, субсидии и займы для бизнеса в России | Grantbrain',

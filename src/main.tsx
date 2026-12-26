@@ -15,7 +15,6 @@ import { Auth, Account } from './Account'
 import { loginRoute } from './session'
 import { resolvePage, PageMetadata, missingPage } from './PublicPage'
 import { Admin, AdminAccess, AdminLogin } from './Admin'
-import { Applications, Apply } from './Programs'
 import { isAdminRoute, isJournal, isPathRoute, isPublicRoute, navigate, readRoute } from './routes'
 
 const Journal = lazy(() => import('./journal/Journal'))
@@ -121,7 +120,6 @@ function App() {
 
 function Site({ route }: { route: string }) {
   const data = useCatalog()
-  const { programs } = data
   const { user, saved, refresh } = useSession()
   const queryStart = route.indexOf('?')
   const path = queryStart === -1 ? route : route.slice(0, queryStart)
@@ -129,13 +127,11 @@ function Site({ route }: { route: string }) {
   const publicPage = useMemo(() => isPublicRoute(path)
     ? resolvePage(path, query, data, saved)
     : null, [path, query, data, saved])
-  const applying = programs.find((p) => path === '/apply/' + p.id)
   const savedOnly = path === '/catalog' && query.get('saved') === '1'
-  const requiresLogin =
-    savedOnly || applying || ['/account', '/applications', '/booking', '/confirmation'].includes(path)
+  const requiresLogin = savedOnly || ['/account', '/booking', '/confirmation'].includes(path)
   const destination = query.get('next') || '/account'
   const next =
-    /^\/(account|applications|booking|confirmation|catalog|journal(?:\/[a-z0-9-]+)?|admin|apply\/[a-z0-9-]+|program\/[a-z0-9-]+)?(\?[^#]*)?$/.test(
+    /^\/(account|booking|confirmation|catalog|journal(?:\/[a-z0-9-]+)?|admin|program\/[a-z0-9-]+)?(\?[^#]*)?$/.test(
       destination,
     )
       ? destination
@@ -147,7 +143,7 @@ function Site({ route }: { route: string }) {
     '/recover': 'Восстановление доступа',
     '/confirmation': 'Подтверждение записи',
   }
-  const title = applying?.title ?? titles[path] ?? nav.find((n) => n[0] === path)?.[1]
+  const title = titles[path] ?? nav.find((n) => n[0] === path)?.[1]
   useEffect(() => {
     if (!location.hash || location.hash.startsWith('#/')) window.scrollTo(0, 0)
   }, [path])
@@ -157,7 +153,6 @@ function Site({ route }: { route: string }) {
   if (!user && requiresLogin) return <Redirect to={loginRoute(route).slice(1)} />
   let content
   if (publicPage) content = publicPage.content
-  else if (applying) content = <Apply key={applying.id} program={applying} />
   else
     switch (path) {
       case '/recover':
@@ -167,9 +162,6 @@ function Site({ route }: { route: string }) {
         break
       case '/account':
         content = <Account />
-        break
-      case '/applications':
-        content = <Applications />
         break
       case '/booking':
       case '/confirmation':

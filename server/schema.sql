@@ -43,18 +43,6 @@ CREATE TABLE IF NOT EXISTS favorites (
   PRIMARY KEY(user_id, program_id)
 ) STRICT;
 
-CREATE TABLE IF NOT EXISTS applications (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  program_id TEXT NOT NULL REFERENCES programs(id),
-  title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 120),
-  description TEXT NOT NULL CHECK(length(description)<=4000),
-  amount INTEGER NOT NULL CHECK(amount>=0),
-  status TEXT NOT NULL CHECK(status IN ('draft','review')),
-  updated_at TEXT NOT NULL,
-  UNIQUE(user_id, program_id)
-) STRICT;
-
 CREATE TABLE IF NOT EXISTS bookings (
   user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   day INTEGER NOT NULL CHECK(day BETWEEN 11 AND 15),
@@ -94,8 +82,7 @@ INSERT OR IGNORE INTO activity_tracking (id,started_at) VALUES (1,unixepoch()*10
 CREATE TABLE IF NOT EXISTS user_activity (
   id INTEGER PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL CHECK(kind IN ('login','verify','favorite_added','favorite_removed',
-    'application_saved','application_ready','application_removed')),
+  kind TEXT NOT NULL CHECK(kind IN ('login','verify','favorite_added','favorite_removed')),
   occurred_at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX IF NOT EXISTS user_activity_time ON user_activity(occurred_at);

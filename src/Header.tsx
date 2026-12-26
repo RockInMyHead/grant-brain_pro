@@ -7,12 +7,11 @@ export const mark = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg
 export const nav = [
   ['/', 'Главная'],
   ['/catalog', 'Каталог программ'],
-  ['/applications', 'Мои заявки'],
   ['/journal', 'Журнал'],
 ]
 
 export function Header({ path, savedOnly }: { path: string; savedOnly: boolean }) {
-  const { user, applications, booking, saved, notices, markRead, logout } = useSession()
+  const { user, booking, saved, notices, markRead, logout } = useSession()
   const [error, setError] = useState('')
   const initials = user?.name
     .split(/\s+/)
@@ -23,13 +22,11 @@ export function Header({ path, savedOnly }: { path: string; savedOnly: boolean }
   const [panel, setPanel] = useState('')
   const container = useRef<HTMLElement>(null)
   const trigger = useRef<HTMLElement | null>(null)
-  const active = path.startsWith('/apply/')
-    ? '/applications'
-    : path.startsWith('/program/')
-      ? '/catalog'
-      : path === '/confirmation'
-        ? '/booking'
-        : path.startsWith('/journal/') ? '/journal' : path
+  const active = path.startsWith('/program/')
+    ? '/catalog'
+    : path === '/confirmation'
+      ? '/booking'
+      : path.startsWith('/journal/') ? '/journal' : path
   const toggle = (key: string) => {
     trigger.current = document.activeElement as HTMLElement
     setPanel(panel === key ? '' : key)
@@ -75,9 +72,6 @@ export function Header({ path, savedOnly }: { path: string; savedOnly: boolean }
           {nav.map(([href, label]) => (
             <a key={href} href={routeHref(href)} aria-current={active === href ? 'page' : undefined}>
               {label}
-              {href === '/applications' && !!applications.length && (
-                <small>{applications.length}</small>
-              )}
             </a>
           ))}
           {!user && (
@@ -138,7 +132,7 @@ export function Header({ path, savedOnly }: { path: string; savedOnly: boolean }
         {user && panel === 'news' && (
           <section className="dropdown news-panel">
             <strong className="dropdown-title">Уведомления</strong>
-            {!notices.length && <p>Здесь будут новости о ваших заявках и консультациях.</p>}
+            {!notices.length && <p>Пока нет уведомлений.</p>}
             {notices.map((n) => (
               <a key={n.id} href={routeHref(n.path)}>
                 <Icon name={n.path === '/confirmation' ? 'event_available' : 'assignment'} />
@@ -153,10 +147,6 @@ export function Header({ path, savedOnly }: { path: string; savedOnly: boolean }
             <a href="#/account">
               <Icon name="assignment" />
               Личный кабинет
-            </a>
-            <a href="#/applications">
-              <Icon name="description" />
-              Мои заявки ({applications.length})
             </a>
             <a href="#/catalog?saved=1">
               <Icon name="bookmark" />

@@ -184,7 +184,7 @@ body:has(.site-head.on-home) { background: #f3f6fd; }
   .welcome-sources article p { font-size: 14px; margin: 4px 0; }
   .welcome-account { background: linear-gradient(105deg,#edf1ff,#cad7fe); border-radius: 24px; }
   .welcome-account > div { display: grid; gap: 12px; }
-  .welcome-account nav { display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px; font-weight: 600; }
+  .welcome-account > div > a { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
   .welcome-account article { background: #f7f9ff; padding: 12px; border-radius: 10px; }
   .welcome-account p { font-size: 14px; }
 }

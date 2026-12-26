@@ -14,9 +14,10 @@ export function addActivity(db, userId, kind) {
 
 // Registrations already have authoritative timestamps. Other actions are
 // collected prospectively and are never inferred from expired sessions.
+const visibleEvent = "kind IN ('login','verify','favorite_added','favorite_removed')"
 const periodEvents = `WITH period_events AS (
     SELECT 'event-' || id AS id, user_id, kind, occurred_at FROM user_activity
-    WHERE occurred_at>=? AND occurred_at<=?
+    WHERE occurred_at>=? AND occurred_at<=? AND ${visibleEvent}
     UNION ALL
     SELECT 'registration-' || id, id, 'register', unixepoch(created_at)*1000 FROM users
     WHERE created_at>=datetime(?/1000,'unixepoch') AND created_at<=datetime(?/1000,'unixepoch')
@@ -44,9 +45,7 @@ export function dashboard(db, query) {
     (SELECT count(*) FROM users) AS users,
     (SELECT count(*) FROM users WHERE email_verified=1) AS verifiedUsers,
     (SELECT count(DISTINCT user_id) FROM period_events) AS activeUsers,
-    (SELECT count(*) FROM applications) AS applications,
-    (SELECT count(*) FROM applications WHERE status='draft') AS draftApplications,
-    (SELECT count(*) FROM applications WHERE status='review') AS readyApplications
+    (SELECT count(*) FROM favorites) AS favorites
   `).get(...range)
   const activity = db.prepare(periodEvents + `
     SELECT e.id,e.kind,e.occurred_at,u.id AS userId,u.name FROM period_events e
@@ -80,8 +79,7 @@ export function dashboardUsers(db, query) {
   const items = db.prepare(`
     SELECT u.id,u.name,u.email,u.company,u.region,u.email_verified AS emailVerified,
       unixepoch(u.created_at)*1000 AS createdAt,
-      (SELECT max(occurred_at) FROM user_activity WHERE user_id=u.id) AS lastActiveAt,
-      (SELECT count(*) FROM applications WHERE user_id=u.id) AS applications,
+      (SELECT max(occurred_at) FROM user_activity WHERE user_id=u.id AND ${visibleEvent}) AS lastActiveAt,
       (SELECT count(*) FROM favorites WHERE user_id=u.id) AS favorites
     FROM users u ${searchWhere} ORDER BY u.created_at DESC,u.id DESC LIMIT ? OFFSET ?
   `).all(...args, pageSize, (page - 1) * pageSize).map((entry) => ({

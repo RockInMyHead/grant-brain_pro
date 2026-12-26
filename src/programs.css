@@ -1,10 +1,10 @@
-.program-detail,
-.applications {
+.program-detail {
   --pg-line: #e1e6f0;
   --pg-sub: #55647b;
   font-weight: 500;
   letter-spacing: -0.011em;
-  padding-bottom: 64px;
+  padding-block: 29px 64px;
+  overflow-wrap: anywhere;
 }
 .program-panel {
   min-width: 0;
@@ -13,31 +13,24 @@
   background: white;
   box-shadow: 0 4px 18px #16388908;
 }
-.program-detail h2,
-.applications h2 {
+.program-detail h2 {
   font-size: 24px;
   line-height: 32px;
   font-weight: 600;
   letter-spacing: -0.025em;
 }
-.program-detail :is(.primary, .secondary),
-.applications :is(.primary, .secondary) {
+.program-detail :is(.primary, .secondary) {
   font-weight: 600;
   font-size: 17px;
   line-height: 22px;
   gap: 10px;
   letter-spacing: -0.011em;
 }
-.program-detail .primary,
-.applications .primary {
+.program-detail .primary {
   border-radius: 15px;
 }
-.program-detail .secondary,
-.applications .secondary {
+.program-detail .secondary {
   border-radius: 13px;
-}
-.program-detail {
-  padding-top: 29px;
 }
 .program-back {
   min-height: 30px;
@@ -48,12 +41,10 @@
   color: var(--pg-sub);
   margin-bottom: 26px;
 }
-.program-back:hover,
-.application-title a:hover {
+.program-back:hover {
   color: #2456ff;
 }
-.program-layout,
-.applications-layout {
+.program-layout {
   display: grid;
   grid-template-columns: minmax(0, 852fr) minmax(350px, 436fr);
   gap: 24px;
@@ -62,10 +53,6 @@
 
 .program-view {
   grid-template-rows: auto 1fr;
-}
-.program-detail,
-.applications {
-  overflow-wrap: anywhere;
 }
 .program-cover {
   position: relative;
@@ -179,9 +166,7 @@
 .program-conditions {
   padding: clamp(20px, 2.3vw, 32px);
 }
-.program-conditions p,
-.application-body p,
-.application-guide p {
+.program-conditions p {
   color: var(--pg-sub);
   font-size: 17px;
   font-weight: 400;
@@ -201,7 +186,7 @@
   color: var(--blue);
 }
 .program-link .gb-icon,
-.apply-links a[target] .gb-icon {
+.program-deadline .primary .gb-icon {
   transform: rotate(-45deg);
   margin-right: 5px;
 }
@@ -303,7 +288,7 @@
   font-weight: 400;
   color: var(--pg-sub);
   flex-shrink: 0;
-  max-width: 38%;
+  max-width: max(38%, 8.5em);
 }
 .program-deadline dd {
   text-align: right;
@@ -315,254 +300,18 @@
   padding: 12px;
   text-align: center;
 }
-.program-disclaimer {
-  color: var(--pg-sub);
-  font-weight: 400;
-  margin-top: 14px;
-  text-align: center;
-  font-size: 14px;
-  line-height: 1.45;
-}
 
-/* Личный кабинет */
-.applications {
-  padding-top: 39px;
-}
-.applications-header,
-.application-status,
-.application-action {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.applications-header h1 {
-  font-size: 46px;
-  line-height: 56px;
-  letter-spacing: -0.04em;
-  font-weight: 600;
-}
-.applications-header .primary {
-  min-height: 52px;
-  min-width: 221px;
-  font-size: 16px;
-}
-.applications-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 34px 0 30px;
-}
-.applications-filters button {
-  cursor: pointer;
-  border-radius: 13px;
-  background: white;
-  color: var(--pg-sub);
-  font-weight: 600;
-  font-size: 15px;
-  line-height: 20px;
-  letter-spacing: -0.011em;
-  border: 1px solid var(--pg-line);
-  padding: 11px 17px;
-}
-.applications-filters button > span {
-  margin-left: 3px;
-}
-.applications-filters button:hover {
-  border-color: #9aaecf;
-}
-.applications-filters button[aria-pressed='true'] {
-  background: #101931;
-  color: white;
-  border-color: #101931;
-}
-.applications-layout {
-  grid-template-columns: minmax(0, 872fr) minmax(338px, 416fr);
-}
-.application-card {
-  padding: 22px 28px 22px 22px;
-  display: flex;
-  align-items: center;
-  gap: 28px;
-}
-.application-art {
-  width: clamp(126px, 15.2vw, 199px);
-  aspect-ratio: 199 / 198;
-  position: relative;
-  flex-shrink: 0;
-  overflow: hidden;
-  border-radius: 16px;
-}
-.application-body {
-  flex: 1;
-  min-width: 0;
-}
-.application-status {
-  color: #67758a;
-  font-size: 15px;
-  line-height: 20px;
-  min-height: 32px;
-}
-.application-status span {
-  border-radius: 20px;
-  padding: 6px 13px;
-  font-size: 14px;
-  line-height: 18px;
-}
-.application-status [data-status='draft'] {
-  background: #fff2d9;
-  color: #93600b;
-}
-.application-status [data-status='review'] {
-  background: #e0f7ef;
-  color: #09775f;
-}
-.application-title {
-  display: block;
-  margin: 18px 0 8px;
-  overflow-wrap: anywhere;
-  font-weight: 600;
-  font-size: 26px;
-  line-height: 34px;
-  letter-spacing: -0.03em;
-}
-.application-card p {
-  letter-spacing: -0.01em;
-}
-.application-action {
-  margin-top: 27px;
-  flex-wrap: wrap;
-}
-.application-action .secondary {
-  font-size: 15px;
-  min-height: 46px;
-  min-width: 224px;
-}
-
-.applications-list {
-  display: grid;
-  gap: 24px;
-  min-width: 0;
-}
-.application-art {
-  display: grid;
-  place-items: center;
-  color: var(--blue);
-  background: #eef3ff;
-}
-.application-action > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--pg-sub);
-}
-.application-body p {
-  margin-top: 6px;
-}
-.application-body .application-amount {
-  font-size: 15px;
-  font-weight: 500;
-}
-.application-guide {
-  overflow: hidden;
-  padding: 0 27px 29px;
-}
-.application-guide h3 {
-  margin-top: 20px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  font-size: 18px;
-}
-.application-sky {
-  width: calc(100% + 56px);
-  height: 130px;
-  object-fit: cover;
-  margin: -1px -28px 0;
-}
-.application-guide > span {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  background: white;
-  border: 1px solid var(--pg-line);
-  border-radius: 19px;
-  position: relative;
-  color: var(--blue);
-  margin: -36px 0 18px;
-}
-.application-program:hover {
-  color: var(--blue);
-  text-decoration: underline;
-}
-.application-action .secondary {
-  padding-inline: 16px;
-}
-.applications-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-height: clamp(300px, 38vw, 512px);
-  padding: 28px;
-  text-align: center;
-}
-.applications-empty > span {
-  display: grid;
-  place-items: center;
-  width: 66px;
-  height: 66px;
-  border-radius: 21px;
-  background: #eef3ff;
-  color: var(--blue);
-}
-.applications-empty-title {
-  font-size: clamp(21px, 3vw, 24px);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-}
-.applications-empty p {
-  max-width: 408px;
-  font-weight: 400;
-  color: var(--pg-sub);
-  line-height: 1.5;
-}
-.applications-empty .secondary {
-  padding: 13px 20px;
-}
-
-@media (max-width: 1200px) {
-  .application-card {
-    gap: 18px;
-    padding: 19px;
-  }
-  .application-art {
-    width: 130px;
-  }
-  .application-action .secondary {
-    min-width: 198px;
-  }
-}
 @media (max-width: 990px) {
-  .program-layout,
-  .applications-layout {
+  .program-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
   }
   .program-deadline {
     grid-area: auto;
   }
-  .application-sky {
-    height: 100px;
-  }
-  .applications-empty {
-    min-height: 245px;
-  }
 }
 @media (max-width: 760px) {
-  .program-detail,
-  .applications {
+  .program-detail {
     padding-block: 22px 36px;
   }
   .program-back {
@@ -572,19 +321,14 @@
   .program-panel {
     border-radius: 18px;
   }
-  .program-layout,
-  .applications-layout,
-  .applications-list {
+  .program-layout {
     gap: 16px;
   }
-  .program-detail h2,
-  .applications h2 {
+  .program-detail h2 {
     font-size: 21px;
     line-height: 27px;
   }
-  .program-conditions > p,
-  .application-body p,
-  .application-guide p {
+  .program-conditions > p {
     font-size: 16px;
   }
   .program-deadline dl {
@@ -593,86 +337,6 @@
   }
   .program-detail :is(.primary, .secondary) {
     font-size: 15px;
-  }
-  .application-guide {
-    padding: 0 20px 20px;
-  }
-  .application-guide .application-sky {
-    width: calc(100% + 42px);
-    margin-inline: -21px;
-  }
-  .applications-header h1 {
-    font-size: 32px;
-    line-height: 40px;
-  }
-  .applications-header .primary {
-    min-width: auto;
-    padding-inline: 14px;
-    min-height: 46px;
-    font-size: 14px;
-  }
-  .application-card {
-    gap: 14px;
-  }
-  .application-art {
-    width: 102px;
-  }
-  .application-action .secondary {
-    min-width: auto;
-    padding-inline: 13px;
-  }
-  .applications-filters {
-    margin: 24px 0 18px;
-    gap: 6px;
-  }
-  .applications-filters button {
-    font-size: 14px;
-    padding-inline: 12px;
-  }
-}
-@media (max-width: 620px) {
-  .applications-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .application-card {
-    display: grid;
-    grid-template-columns: 78px minmax(0, 1fr);
-    align-items: start;
-    padding: 16px;
-    gap: 12px;
-  }
-  .application-body {
-    display: contents;
-  }
-  .application-art {
-    grid-row: 1 / span 2;
-    width: 100%;
-  }
-  .application-status {
-    gap: 4px;
-    font-size: 12px;
-    min-height: 24px;
-  }
-  .application-status span {
-    font-size: 12px;
-    line-height: 16px;
-    padding: 4px 8px;
-  }
-  .application-title {
-    font-size: 19px;
-    line-height: 1.17;
-    margin: 0;
-  }
-  .application-body p,
-  .application-action {
-    grid-column: 1 / -1;
-    margin-top: 0;
-  }
-  .application-action .secondary {
-    width: 100%;
-    font-size: 14px;
-    padding-inline: 6px;
   }
 }
 

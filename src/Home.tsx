@@ -116,7 +116,7 @@ export function Home() {
 
       <section className="welcome-flow" aria-labelledby="welcome-steps-title">
         <div>
-          <strong className="welcome-title" id="welcome-steps-title">От поиска <em>до заявки</em></strong>
+          <strong className="welcome-title" id="welcome-steps-title">Как выбрать <em>программу</em></strong>
           <ol>{content.steps.map(([title, description], index) =>
             <li key={title}><span aria-hidden="true">{index + 1}</span><div><strong className="welcome-subtitle">{title}</strong><p>{description}</p></div></li>,
           )}</ol>
@@ -139,13 +139,13 @@ export function Home() {
       </section>
 
       <section className="welcome-mobile welcome-account">
-        <strong>Личный кабинет</strong><strong className="welcome-title">От избранного к черновику</strong>
-        <p>Сохраняйте подходящие программы и возвращайтесь к черновикам в удобное время.</p>
+        <strong>Личный кабинет</strong><strong className="welcome-title">Программы под рукой</strong>
+        <p>Добавляйте программы в избранное, чтобы вернуться к условиям и срокам в любой момент.</p>
         <Action href="#/account">Войти в кабинет</Action>
         <div>
-          <nav aria-label="Разделы кабинета"><a href="#/catalog?saved=1">Избранное</a><a href="#/applications">Черновики</a></nav>
+          <a href="#/catalog?saved=1"><Icon name="bookmark" size={17} /> Избранное</a>
           {cabinetExample && <article><strong className="welcome-subtitle"><a href={'/program/' + cabinetExample.id}>{cabinetExample.title}</a></strong><p>{cabinetExample.type} · {cabinetExample.region}</p></article>}
-          <a href="/catalog"><Icon name="assignment" size={17} /> Подобрать программу для черновика</a>
+          <a href="/catalog"><Icon name="search" size={17} /> Найти программу</a>
         </div>
       </section>
 

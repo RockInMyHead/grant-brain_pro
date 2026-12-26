@@ -1,5 +1,9 @@
 export function readRoute() {
-  const route = location.hash.startsWith('#/') ? location.hash.slice(1) : location.pathname + location.search
+  if (!location.hash.startsWith('#/')) return location.pathname + location.search
+  const route = location.hash.slice(1)
+  if (/^\/applications\/?(?:\?|$)/.test(route)) return '/catalog'
+  const legacyProgram = route.match(/^\/apply\/([a-z0-9-]+)\/?(?:\?|$)/)
+  if (legacyProgram) return '/program/' + legacyProgram[1]
   return /^\/(about|sources)\/?(?:\?|$)/.test(route) ? '/journal' : route
 }
 

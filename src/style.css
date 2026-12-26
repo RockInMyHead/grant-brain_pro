@@ -216,8 +216,7 @@ select:focus-visible {
 .head-actions,
 .utility,
 .user-toggle,
-.user-toggle span,
-.main-nav small {
+.user-toggle span {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -245,15 +244,6 @@ select:focus-visible {
 .main-nav a[aria-current] {
   background: #10172b;
   color: white;
-  font-weight: 600;
-}
-.main-nav small {
-  background: #ecf0f7;
-  width: 21px;
-  height: 21px;
-  border-radius: 50%;
-  font-size: 12px;
-  color: #55647b;
   font-weight: 600;
 }
 .head-actions {

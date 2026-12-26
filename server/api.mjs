@@ -57,6 +57,8 @@ function replacePassword(db, res, id, hash, token, verifiedSessionAt = null) {
 export function api(db, searchAdmin) {
   const limit = makeLimiter()
   return async (req, res, path) => {
+    // Retired clients must not prompt for login or retry writes to a removed resource.
+    check(!/^\/applications(?:\/|$)/.test(path), 'Раздел не найден.', 404)
     const token = getToken(req)
     if (req.method === 'GET' && path === '/catalog') {
       db.exec('BEGIN')

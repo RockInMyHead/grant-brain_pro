@@ -219,7 +219,7 @@ export function Auth({ action, next }: { action: AuthAction; next: string }) {
           <h2 className="auth-intro">
             {recover
               ? 'Восстановление доступа по одноразовому коду'
-              : 'Доступ к заявкам и избранному'}
+              : 'Сохраняйте подходящие программы в избранном'}
           </h2>
           {oauthError && (
             <p className="account-error" role="alert">
@@ -307,7 +307,7 @@ export function Auth({ action, next }: { action: AuthAction; next: string }) {
 }
 
 export function Account() {
-  const { user, applications, saved, booking, logout } = useSession()
+  const { user, saved, booking, logout } = useSession()
   const [signingOut, setSigningOut] = useState(false)
   const [openRecovery, setOpenRecovery] = useState(false)
   const [error, setError] = useState('')
@@ -356,14 +356,6 @@ export function Account() {
         </div>
       </section>
       <nav className="account-links" aria-label="Разделы личного кабинета">
-        <a href="#/applications">
-          <span>
-            <Icon name="assignment" size={25} />
-          </span>
-          <strong>Мои заявки</strong>
-          <b>{applications.length}</b>
-          <Icon name="arrow_forward" size={22} />
-        </a>
         <a href="#/catalog?saved=1">
           <span>
             <Icon name="bookmark" size={25} />

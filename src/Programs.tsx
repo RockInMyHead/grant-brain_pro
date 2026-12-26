@@ -1,8 +1,6 @@
-import { useState } from 'react'
-import { Artwork, Icon, sky, useCatalog, useSession, type Application, type Program } from './shared'
-import { canStart, intakeDate } from './Apply'
+import { Artwork, Icon, type Program } from './shared'
+import { listedStatuses } from './Catalog'
 import './programs.css'
-export { Apply } from './Apply'
 
 const dateInMoscow = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
@@ -202,9 +200,14 @@ function ProgramSource({ program }: { program: Program }) {
   )
 }
 
+function intakeDate(program: Program) {
+  // Some sources repeat a closed status in the period field without giving dates.
+  if (program.status === 'closed' && !program.deadline && !/\d/.test(program.period ?? '')) return ''
+  return program.dateLabel
+}
+
 export function ProgramDetail({ program }: { program: Program }) {
-  const { applications } = useSession()
-  const application = applications.find((item) => item.programId === program.id)
+  const source = program.details?.url ?? program.official?.url ?? program.url
   const date = intakeDate(program)
   return (
     <main className="container program-detail">
@@ -276,16 +279,11 @@ export function ProgramDetail({ program }: { program: Program }) {
               </dd>
             </div>
           </dl>
-          {application || canStart(program) ? (
-            <>
-              <a className="primary" href={'#/apply/' + program.id}>
-                {application ? actionLabel(application) : 'Создать черновик'}
-                <Icon name="arrow_forward" size={22} />
-              </a>
-              <p className="program-disclaimer">
-                Заявка хранится в Grantbrain. Подать её организатору нужно самостоятельно.
-              </p>
-            </>
+          {listedStatuses.includes(program.status) ? (
+            <a className="primary" href={source} target="_blank" rel="noopener noreferrer">
+              Открыть условия
+              <Icon name="arrow_forward" size={22} />
+            </a>
           ) : (
             <a className="secondary" href="/catalog">
               Другие программы <Icon name="arrow_forward" size={22} />
@@ -293,134 +291,6 @@ export function ProgramDetail({ program }: { program: Program }) {
           )}
         </aside>
         <ProgramSource program={program} />
-      </div>
-    </main>
-  )
-}
-
-function actionLabel(application: Application) {
-  return application.status === 'draft' ? 'Продолжить заполнение' : 'Открыть заявку'
-}
-
-const filters = [
-  { id: 'all', name: 'Все заявки' },
-  { id: 'draft', name: 'Черновики' },
-  { id: 'review', name: 'Готовые' },
-]
-
-function ApplicationCard({ item, program }: { item: Application; program?: Program }) {
-  const link = '#/apply/' + item.programId
-  const draft = item.status === 'draft'
-  return (
-    <article className="program-panel application-card" aria-labelledby={'application-' + item.id}>
-      <div className="application-art">
-        {program ? <Artwork compact index={program.index} /> : <Icon name="assignment" size={35} />}
-      </div>
-      <div className="application-body">
-        <div className="application-status">
-          <span data-status={item.status}>{draft ? 'Черновик' : 'Готова'}</span>№{' '}
-          {String(item.id).padStart(4, '0')}
-        </div>
-        <strong className="application-title" id={'application-' + item.id}>
-          {program ? <a href={link}>{item.title}</a> : item.title}
-        </strong>
-        <p>
-          {program ? (
-            <a className="application-program" href={'/program/' + program.id}>
-              {program.title}
-            </a>
-          ) : (
-            'Программа недоступна'
-          )}
-        </p>
-        <p className="application-amount">
-          {item.amount > 0 ? item.amount.toLocaleString('ru-RU') + ' ₽' : 'Сумма не указана'}
-          {program && ' · ' + program.statusText}
-        </p>
-        <div className="application-action">
-          <span>
-            <Icon name="calendar_month" size={19} />
-            <DateLabel value={item.updatedAt} />
-          </span>
-          {program && (
-            <a className="secondary" href={link}>
-              {actionLabel(item)} <Icon name="arrow_forward" size={20} />
-            </a>
-          )}
-        </div>
-      </div>
-    </article>
-  )
-}
-
-export function Applications() {
-  const [filter, setFilter] = useState('all')
-  const { applications } = useSession()
-  const { programs } = useCatalog()
-  const filtered = (id: string) => applications.filter((item) => id === 'all' || item.status === id)
-  const visible = filtered(filter)
-  return (
-    <main className="container applications">
-      <div className="applications-header">
-        <h1>Мои заявки</h1>
-        <a href="/catalog" className="primary">
-          Найти программу <Icon name="arrow_forward" size={21} />
-        </a>
-      </div>
-      <div className="applications-filters" role="group" aria-label="Статус заявки">
-        {filters.map(({ id, name }) => (
-          <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
-            {name} <span>{filtered(id).length}</span>
-          </button>
-        ))}
-      </div>
-      <div className="applications-layout">
-        <div className="applications-list" aria-live="polite">
-          {visible.map((item) => (
-            <ApplicationCard
-              key={item.id}
-              item={item}
-              program={programs.find((p) => p.id === item.programId)}
-            />
-          ))}
-          {!visible.length && (
-            <div className="program-panel applications-empty">
-              <span>
-                <Icon name="assignment" size={34} />
-              </span>
-              <strong className="applications-empty-title">
-                {filter === 'all'
-                  ? 'У вас пока нет заявок'
-                  : filter === 'draft'
-                    ? 'Нет черновиков'
-                    : 'Нет готовых заявок'}
-              </strong>
-              {applications.length ? (
-                <button className="secondary" type="button" onClick={() => setFilter('all')}>
-                  Показать все заявки
-                </button>
-              ) : (
-                <p>
-                  Откройте программу в каталоге и нажмите «Создать черновик». Вы сможете вернуться к
-                  нему позже.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-        <aside className="program-panel application-guide">
-          <img className="application-sky" src={sky} alt="" />
-          <span>
-            <Icon name="description" size={31} />
-          </span>
-          <h2>Как подать заявку</h2>
-          <p>
-            Здесь вы готовите описание проекта и сохраняете бюджет. Даже готовая заявка остаётся в
-            Grantbrain.
-          </p>
-          <h3>Отправка организатору</h3>
-          <p>Откройте программу, перейдите по ссылке на первоисточник и следуйте инструкциям организатора.</p>
-        </aside>
       </div>
     </main>
   )

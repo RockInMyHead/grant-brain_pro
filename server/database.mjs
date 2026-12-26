@@ -29,12 +29,15 @@ export function connect(filename) {
       .all()
       .some((c) => c.name === 'max_amount')
   ) {
+    const legacyRefs = db.prepare('PRAGMA table_info(applications)').all().length
+      ? 'UNION SELECT program_id FROM applications'
+      : ''
     db.exec('PRAGMA foreign_keys=OFF')
     transaction(db, () =>
       db.exec(`
       CREATE TABLE program_refs (id TEXT PRIMARY KEY,title TEXT NOT NULL) STRICT;
       INSERT INTO program_refs SELECT id,title FROM programs
-        WHERE id IN (SELECT program_id FROM favorites UNION SELECT program_id FROM applications);
+        WHERE id IN (SELECT program_id FROM favorites ${legacyRefs});
       DROP TABLE programs;
       ALTER TABLE program_refs RENAME TO programs;`),
     )
@@ -58,7 +61,7 @@ export function connect(filename) {
       db.exec('ALTER TABLE email_tokens ADD COLUMN dashboard_requested INTEGER NOT NULL DEFAULT 0')
     }
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_yandex_id ON users(yandex_id) WHERE yandex_id IS NOT NULL')
-    db.exec('PRAGMA user_version=3')
+    db.exec('PRAGMA user_version=4')
   })
   registerDashboardSearch(db)
   openRegistry().close()
@@ -77,8 +80,11 @@ export function userFor(db, token) {
     .get(token, Date.now())
 }
 
+// Retain historical notices in existing databases without exposing retired links.
+const visibleNotice = "path <> '/applications' AND path NOT LIKE '/apply/%'"
+
 export function state(db, id, verifiedSessionAt = null) {
-  if (!id) return { user: null, saved: [], applications: [], booking: null, busySlots: [], notices: [] }
+  if (!id) return { user: null, saved: [], booking: null, busySlots: [], notices: [] }
   const rows = (sql) => db.prepare(sql).all(id)
   const user = db
     .prepare(
@@ -100,43 +106,32 @@ export function state(db, id, verifiedSessionAt = null) {
     saved: rows('SELECT program_id FROM favorites WHERE user_id=?').map((row) => row.program_id),
     booking: db.prepare('SELECT day,time FROM bookings WHERE user_id=?').get(id) ?? null,
     busySlots: rows('SELECT day,time FROM bookings WHERE user_id<>?'),
-    applications:
-      rows(`SELECT id,program_id AS programId,title,description,amount,status,updated_at AS updatedAt
-      FROM applications WHERE user_id=? ORDER BY updated_at DESC`),
-    notices: rows('SELECT id,message,path,seen FROM notices WHERE user_id=? ORDER BY id DESC LIMIT 12'),
+    notices: rows(`SELECT id,message,path,seen FROM notices
+      WHERE user_id=? AND ${visibleNotice} ORDER BY id DESC LIMIT 12`),
   }
 }
 
 export function change(db, id, route, body) {
   const notice = (message, path) =>
     db.prepare('INSERT INTO notices(user_id,message,path) VALUES(?,?,?)').run(id, message, path)
-  const findProgram = () => {
+  const favoriteProgramId = () => {
     check(typeof body.programId === 'string', 'Не выбрана программа.')
     const row = db
       .prepare(
         'SELECT m.*,f.secondary FROM registry.measures m JOIN registry.feeds f ON f.id=m.source WHERE m.id=?',
       )
       .get(body.programId)
-    if (!row && ((route === '/favorites' && !body.saved) || route.startsWith('/applications/'))) {
-      const ref = db.prepare('SELECT * FROM programs WHERE id=?').get(body.programId)
-      if (ref) return ref
+    if (!row && !body.saved) {
+      const ref = db.prepare('SELECT id FROM programs WHERE id=?').get(body.programId)
+      if (ref) return ref.id
     }
     check(row, 'Программа не найдена.', 404)
     const p = catalogProgram(db, row)
     check(p, 'Программа не найдена.', 404)
-    const status = p.status
-    if (route === '/applications' && ['archived', 'stale', 'closed'].includes(status)) {
-      check(
-        body.status === 'draft' &&
-          db.prepare('SELECT 1 FROM applications WHERE user_id=? AND program_id=?').get(id, row.id),
-        'Обновите каталог. Приём завершён или сведения устарели.',
-        409,
-      )
-    }
     db.prepare(
       'INSERT INTO programs(id,title) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title',
     ).run(row.id, p.title)
-    return { ...p, id: row.id }
+    return row.id
   }
   switch (route) {
     case '/profile': {
@@ -147,68 +142,14 @@ export function change(db, id, route, body) {
       break
     }
     case '/favorites': {
-      const p = findProgram()
       check(typeof body.saved === 'boolean', 'Укажите действие с закладкой.')
+      const programId = favoriteProgramId()
       const result = db.prepare(
         body.saved
           ? 'INSERT OR IGNORE INTO favorites(user_id,program_id) VALUES(?,?)'
           : 'DELETE FROM favorites WHERE user_id=? AND program_id=?',
-      ).run(id, p.id)
+      ).run(id, programId)
       if (result.changes) addActivity(db, id, body.saved ? 'favorite_added' : 'favorite_removed')
-      break
-    }
-    case '/applications': {
-      const p = findProgram()
-      const { status, amount } = body
-      check(status === 'draft' || status === 'review', 'Некорректный статус заявки.')
-      const review = status === 'review'
-      const title = field(body.title, 1, 120, 'Укажите название проекта до 120 символов.')
-      const description = field(
-        body.description ?? '',
-        review ? 20 : 0,
-        4000,
-        'Для завершения укажите описание от 20 до 4000 символов.',
-      )
-      check(
-        Number.isSafeInteger(amount) &&
-          amount >= (review && p.max ? 1 : 0) &&
-          (p.max === null || amount <= p.max),
-        'Проверьте сумму и лимит программы.',
-      )
-      const result = db
-        .prepare(
-          `INSERT INTO applications(user_id,program_id,title,description,amount,status,updated_at)
-        VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,program_id) DO UPDATE SET
-        title=excluded.title, description=excluded.description,amount=excluded.amount,status=excluded.status,
-        updated_at=excluded.updated_at WHERE applications.status='draft'`,
-        )
-        .run(id, p.id, title, description, amount, status, new Date().toISOString())
-      check(result.changes, 'Для редактирования верните заявку в черновики.', 409)
-      addActivity(db, id, review ? 'application_ready' : 'application_saved')
-      if (review)
-        notice(
-          'Заявка «' + title + '» подготовлена. Подайте её на сайте организатора.',
-          '/apply/' + p.id,
-        )
-      break
-    }
-    case '/applications/delete':
-    case '/applications/withdraw': {
-      const p = findProgram()
-      const withdraw = route.endsWith('/withdraw')
-      const result = withdraw
-        ? db
-            .prepare(
-              "UPDATE applications SET status='draft',updated_at=? WHERE user_id=? AND program_id=? AND status='review'",
-            )
-            .run(new Date().toISOString(), id, p.id)
-        : db
-            .prepare("DELETE FROM applications WHERE user_id=? AND program_id=? AND status='draft'")
-            .run(id, p.id)
-      check(result.changes, 'Заявка не найдена или её статус изменился. Обновите страницу.', 409)
-      addActivity(db, id, withdraw ? 'application_saved' : 'application_removed')
-      if (withdraw)
-        notice('Заявка по программе «' + p.title + '» возвращена в черновики.', '/applications')
       break
     }
     case '/booking': {
@@ -243,7 +184,7 @@ export function change(db, id, route, body) {
         notice('Запись на консультацию отменена.', '/booking')
       break
     case '/notices/read':
-      db.prepare('UPDATE notices SET seen=1 WHERE user_id=? AND seen=0').run(id)
+      db.prepare(`UPDATE notices SET seen=1 WHERE user_id=? AND seen=0 AND ${visibleNotice}`).run(id)
       break
     default:
       check(false, 'Раздел не найден.', 404)

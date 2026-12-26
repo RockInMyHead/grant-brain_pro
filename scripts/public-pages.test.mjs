@@ -10,7 +10,7 @@ function inspect(html, robots, path) {
   const $ = load(html)
   assert.equal($('main').length, 1, path)
   assert.equal($('a[href]').toArray().filter(node =>
-    /^\/?(?:#\/|\/)(?:about|sources)(?:[/?#]|$)/.test($(node).attr('href'))).length, 0, path)
+    /^\/?(?:#\/|\/)(?:about|sources|applications|apply)(?:[/?#]|$)/.test($(node).attr('href'))).length, 0, path)
   const headings = $('h1,h2,h3').toArray()
   assert.deepEqual(headings.map((node) => node.name), ['h1', 'h2', 'h3'], path)
   for (const node of headings) {
@@ -151,6 +151,7 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
     return { response, html, ...inspect(html, response.headers.get('x-robots-tag'), path) }
   }
   const { document: home, entity: website, html: homeHTML } = await crawl('/')
+  assert.doesNotMatch(homeHTML, /мои заявки|черновик/iu)
   assert.equal(home('main h1').text(), 'Поддержка для бизнеса')
   assert.equal(home('link[rel=canonical]').attr('href'), canonical + '/')
   assert(home('meta[name=description]').attr('content'))
@@ -251,6 +252,8 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
   assert(indexed && fromIndex, 'The real registry must contain official details and index-only records')
   const { document: official, entity: record } = await crawl('/program/' + indexed.id)
   assert.equal(official('main h1').text(), indexed.title)
+  assert.equal(official('.program-deadline a.primary').attr('href'), indexed.details.url)
+  assert.doesNotMatch(official('.program-deadline').text(), /черновик|заявка хранится/iu)
   const sources = official('main a').toArray().map((element) => official(element).attr('href'))
   assert(Array.isArray(record.citation))
   assert(record.citation.includes(indexed.details.url) || record.citation.includes(indexed.official?.url))

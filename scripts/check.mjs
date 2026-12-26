@@ -14,7 +14,7 @@ try {
   assert.equal(catalog.status, 200)
   const { items } = await catalog.json()
   const programs = new Map(items.map((item) => [item.id, item]))
-  const canStart = (p) => ['open', 'upcoming', 'unknown'].includes(p.status)
+  const isListed = (p) => ['open', 'upcoming', 'unknown'].includes(p.status)
   const lookup = (href) => {
     const program = programs.get(href?.match(/^\/program\/([^/?#]+)$/)?.[1])
     assert(program, 'В каталоге отсутствует программа ' + href)
@@ -33,6 +33,7 @@ try {
       headings: [...document.querySelectorAll('h1,h2,h3')].map(node => [
         node.localName, !!node.closest('body main'), node.checkVisibility(), !!node.innerText.trim(),
       ]),
+      obsolete: document.querySelectorAll('a[href*="#/applications"],a[href*="#/apply/"],.apply-form,.application-card').length,
       titles: document.head.querySelectorAll('title').length,
       robots: [...document.head.querySelectorAll('meta[name=robots]')].map(tag => tag.content),
       urls: [...document.head.querySelectorAll('link[rel=canonical]')].map(tag => tag.href),
@@ -41,6 +42,7 @@ try {
     }))
     const url = new URL(target.url())
     assert.deepEqual(info.headings, ['h1', 'h2', 'h3'].map(tag => [tag, true, true, true]), url.href)
+    assert.equal(info.obsolete, 0, url.href)
     assert.equal(info.titles, 1, url.href)
     assert.equal(info.robots.length, 1, url.href)
     if (url.hash.startsWith('#/') || url.searchParams.has('q') || url.searchParams.has('saved')) {
@@ -191,10 +193,6 @@ try {
   assert.equal(new Set(picks).size, 3)
   const featured = picks.map(lookup)
   const first = featured[0]
-  assert(canStart(first), 'Первая программа недоступна для подготовки заявки. Обновите каталог.')
-  const alternatives = [...featured, ...items].filter((p) => p.id !== first.id && canStart(p))
-  const other = alternatives.find((p) => p.max !== null) ?? alternatives[0]
-  assert(other, 'Нужна вторая актуальная программа для проверки формы')
   const firstRow = $('.catalog-row').filter({ has: $('a[href="' + picks[0] + '"]') })
   await $('.guest-links a[href="#/register"]').click()
   await $('.auth-shell').waitFor()
@@ -226,22 +224,19 @@ try {
     .first()
     .click()
   await $('#root [data-program="' + first.id + '"]').waitFor()
-  assert.equal(await $('.program-conditions a.program-link').first().getAttribute('href'), first.url)
-  await $('.program-deadline a[href="#/apply/' + first.id + '"]').click()
-  await $('.apply-form [name=title]').fill('Лаборатория материалов')
-  const amount = first.max === null ? '' : String(Math.min(250000, first.max))
-  await $('.apply-form [name=amount]').fill(amount)
-  await $('.apply-form button[name=save]').click()
-  await $('.application-card [data-status=draft]').waitFor()
-  await $('.application-card .secondary').click()
-  assert.equal(await $('.apply-form [name=title]').inputValue(), 'Лаборатория материалов')
-  assert.equal(await $('.apply-form [name=amount]').inputValue(), amount)
-  await $('.apply-form [name=description]').fill(
-    'Разработка прототипа для тестирования новых материалов.',
-  )
-  await $('.apply-form button[name=submit]').click()
-  await $('.application-card [data-status=review]').waitFor()
-  assert.equal(await $('.application-card .application-program').getAttribute('href'), picks[0])
+  const source = first.details?.url ?? first.official?.url ?? first.url
+  assert.equal(await $('.program-deadline a.primary').getAttribute('href'), source)
+  assert.equal(await $('.program-deadline a.primary').getAttribute('target'), '_blank')
+  await go('applications', '#root .catalog-row')
+  assert.equal(page.url(), app.origin + '/catalog')
+  await go('apply/' + first.id, '#root .program-detail')
+  assert.equal(page.url(), app.origin + picks[0])
+  await go('account', '.account')
+  assert.equal(await $('.account-links a').count(), 2)
+  assert.equal(await $('.account-links b').textContent(), '1')
+  await $('.account-links a[href="#/catalog?saved=1"]').click()
+  await firstRow.waitFor()
+  assert.equal(await $('.catalog-row').count(), 1)
   await go('catalog', '.catalog-row')
   const firstResult = await $('.catalog-row a[href^="/program/"]').first().getAttribute('href')
   await $('.catalog-pagination a[rel=next]').click()
@@ -263,7 +258,7 @@ try {
   await go('sources', '#root .journal-heading')
   assert.equal(page.url(), app.origin + '/journal')
   const sample = items.find(
-    (p) => p.source === 'gisp-index' && p.regions.some(name => name !== 'Вся Россия') && canStart(p),
+    (p) => p.source === 'gisp-index' && p.regions.some(name => name !== 'Вся Россия') && isListed(p),
   )
   if (sample) {
     const selected = sample.regions.find(name => name !== 'Вся Россия')
@@ -284,9 +279,6 @@ try {
     await page.setViewportSize({ width, height: width === 1440 ? 1040 : 844 })
     for (const [path, sel] of [
       ['account', '.account'],
-      ['applications', '.application-card'],
-      ['apply/' + first.id, '[name=withdraw]'],
-      ['apply/' + other.id, '[name=save]'],
       ['catalog', '.catalog-row'],
       ['journal', '.journal-heading'],
       [storyPath.slice(1), '.story-copy'],
@@ -299,14 +291,9 @@ try {
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await $('.menu-toggle').click()
-  await $('.main-nav a[href="#/applications"]').click()
-  await $('.application-card .secondary').click()
-  await $('[name=withdraw]').click()
-  await $('.application-card [data-status=draft]').waitFor()
-  await $('.application-card .secondary').click()
-  await $('[name=delete]').click()
-  await $('[name=confirm-delete]').click()
-  await $('.applications-empty').waitFor()
+  assert.deepEqual(await $('.main-nav a').allTextContents(), ['Главная', 'Каталог программ', 'Журнал'])
+  await $('.main-nav a[href="/catalog"]').click()
+  await $('#root .catalog-row').first().waitFor()
   await $('.user-toggle').click()
   await $('.dropdown .signout').waitFor()
   assert.equal(await $('.dropdown a[href="/admin"]').count(), 0)
@@ -322,8 +309,7 @@ try {
   await form('register', { name: 'Елена Орлова', email: 'elena@example.test', password })
   await $('.account').waitFor()
   assert.equal(await $('[name=company]').inputValue(), '')
-  assert.equal(await $('.account-links b').first().textContent(), '0')
-  assert.equal(await $('.account-links b').nth(1).textContent(), '0')
+  assert.equal(await $('.account-links b').textContent(), '0')
   await $('.recovery-panel summary').click()
   await form('recovery-code', { currentPassword: password })
   const code = await $('.recovery-output code').innerText()

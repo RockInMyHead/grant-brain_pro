@@ -10,15 +10,6 @@ import {
 import { navigate, readRoute } from './routes'
 
 export type Slot = { day: number; time: string }
-export type Application = {
-  id: number
-  programId: string
-  title: string
-  description: string
-  amount: number
-  status: 'draft' | 'review'
-  updatedAt: string
-}
 type State = {
   user: {
     id: number
@@ -32,7 +23,6 @@ type State = {
   } | null
   pendingVerification?: string | null
   saved: string[]
-  applications: Application[]
   busySlots: Slot[]
   booking: Slot | null
   notices: { id: number; message: string; path: string; seen: number }[]
@@ -54,7 +44,6 @@ const guest: State = {
   pendingVerification: null,
   booking: null,
   busySlots: [],
-  applications: [],
   notices: [],
 }
 const SessionContext = createContext<Session | null>(null)

@@ -142,35 +142,25 @@ test('Админка проверяет доступ, считает событ�
   assert.deepEqual(await request('/admin/seo?progress=1', { client: admin }), { progress: null, error: null })
 
   const { items } = await request('/catalog')
-  const program = items.find(p => ['open', 'upcoming', 'unknown'].includes(p.status))
-  assert(program, 'Для проверки заявки нужна действующая запись реального каталога.')
+  const [program] = items
+  assert(program, 'Для проверки избранного нужна запись реального каталога.')
   await request('/favorites', { client: member, body: { programId: program.id, saved: true } })
-  await request('/applications', {
-    client: member,
-    body: { programId: program.id, title: 'План развития', description: '', amount: 0, status: 'draft' },
-  })
-  const readyAmount = program.max ? 1 : 0
-  await request('/applications', {
-    client: member,
-    body: { programId: program.id, title: 'План развития', description: 'Описание проекта для тестового досье.',
-      amount: readyAmount, status: 'review' },
-  })
 
   const report = await request(paths[0], { client: admin })
   assert.equal(report.days, 7)
   assert.equal(report.timezone, 'Europe/Moscow')
   assert(Number.isFinite(Date.parse(report.trackingSince)))
-  assert.equal(report.totals.users, legacyCount + 3)
-  assert.equal(report.totals.verifiedUsers, legacyCount + 2)
-  assert.equal(report.totals.activeUsers, 2)
-  assert.equal(report.totals.applications, 1)
-  assert.equal(report.totals.draftApplications, 0)
-  assert.equal(report.totals.readyApplications, 1)
+  assert.deepEqual(report.totals, {
+    users: legacyCount + 3,
+    verifiedUsers: legacyCount + 2,
+    activeUsers: 2,
+    favorites: 1,
+  })
   assert.equal(report.series.length, 7)
   assert.equal(report.series.reduce((total, { registrations }) => total + registrations, 0), 1)
   assert(report.series.every(({ date }) => /^\d{4}-\d{2}-\d{2}$/.test(date)))
   const events = report.activity.filter(event => event.user.id === member.id)
-  for (const kind of ['register', 'favorite_added', 'application_saved', 'application_ready']) {
+  for (const kind of ['register', 'favorite_added']) {
     assert(events.some(event => event.kind === kind), 'В ленте отсутствует событие ' + kind)
   }
   assert(report.activity.some(event => event.user.id === owner && event.kind === 'login'))
@@ -189,10 +179,9 @@ test('Админка проверяет доступ, считает событ�
   const memberRow = first.items.find(user => user.id === member.id)
   assert(memberRow)
   assert.deepEqual(Object.keys(memberRow).sort(), [
-    'applications', 'company', 'createdAt', 'email', 'emailVerified', 'favorites', 'id',
+    'company', 'createdAt', 'email', 'emailVerified', 'favorites', 'id',
     'isAdmin', 'lastActiveAt', 'name', 'region',
   ])
-  assert.equal(memberRow.applications, 1)
   assert.equal(memberRow.favorites, 1)
   assert(first.items.concat(second.items).some(user => user.id === owner && user.isAdmin))
 

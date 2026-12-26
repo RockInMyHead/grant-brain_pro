@@ -14,9 +14,6 @@ type EventKind =
   | 'verify'
   | 'favorite_added'
   | 'favorite_removed'
-  | 'application_saved'
-  | 'application_ready'
-  | 'application_removed'
 type Activity = { id: string; kind: EventKind; user: { id: number; name: string }; at: string }
 type Dashboard = {
   days: number
@@ -25,9 +22,7 @@ type Dashboard = {
     users: number
     verifiedUsers: number
     activeUsers: number
-    applications: number
-    draftApplications: number
-    readyApplications: number
+    favorites: number
   }
   series: Day[]
   activity: Activity[]
@@ -42,7 +37,6 @@ type DirectoryUser = {
   isAdmin: boolean
   createdAt: string
   lastActiveAt: string | null
-  applications: number
   favorites: number
 }
 type UserPage = { items: DirectoryUser[]; page: number; pageSize: number; total: number; pages: number }
@@ -175,9 +169,6 @@ const events: Record<EventKind, { label: string; icon: IconName; tone: string }>
   verify: { label: 'Подтверждение почты', icon: 'verified', tone: 'mint' },
   favorite_added: { label: 'Программа в избранном', icon: 'bookmark', tone: 'blue' },
   favorite_removed: { label: 'Удаление из избранного', icon: 'bookmark_border', tone: 'blue' },
-  application_saved: { label: 'Сохранение черновика', icon: 'description', tone: 'amber' },
-  application_ready: { label: 'Заявка готова к подаче', icon: 'assignment', tone: 'mint' },
-  application_removed: { label: 'Удаление черновика', icon: 'description', tone: 'amber' },
 }
 
 function RecentActivity({ items }: { items: Activity[] }) {
@@ -248,7 +239,7 @@ function Directory({ sectionRef }: { sectionRef: RefObject<HTMLElement | null> }
             <table className="admin-table">
               <thead><tr>
                 <th scope="col">Пользователь</th><th scope="col">Компания и регион</th><th scope="col">Статус</th>
-                <th scope="col">Регистрация</th><th scope="col">Последняя активность</th><th scope="col">Заявки</th><th scope="col">Избранное</th>
+                <th scope="col">Регистрация</th><th scope="col">Последняя активность</th><th scope="col">Избранное</th>
               </tr></thead>
               <tbody>{data.items.map(user => <tr key={user.id}>
                 <td data-label="Пользователь"><div className="admin-user-cell"><Avatar name={user.name} variant={user.id} />
@@ -258,7 +249,6 @@ function Directory({ sectionRef }: { sectionRef: RefObject<HTMLElement | null> }
                   {user.isAdmin && <small>Администратор</small>}</td>
                 <td data-label="Регистрация"><time dateTime={user.createdAt}>{creationFormat.format(new Date(user.createdAt))}</time></td>
                 <td data-label="Активность">{user.lastActiveAt ? <time dateTime={user.lastActiveAt}>{timeFormat.format(new Date(user.lastActiveAt))}</time> : '—'}</td>
-                <td data-label="Заявки">{number.format(user.applications)}</td>
                 <td data-label="Избранное">{number.format(user.favorites)}</td>
               </tr>)}</tbody>
             </table>
@@ -348,7 +338,7 @@ function Overview() {
   const { value, retry } = useAdminData<Dashboard>(`/api/admin/dashboard?days=${period}`)
   return (
     <section className="admin-overview" aria-labelledby="admin-overview-heading">
-      <header><div><h2 id="admin-overview-heading">Обзор активности</h2><p>Регистрации, действия пользователей и подготовка заявок</p></div>
+      <header><div><h2 id="admin-overview-heading">Обзор активности</h2><p>Регистрации, входы и изменения в избранном</p></div>
         <div className="admin-period" role="group" aria-label="Период статистики">
           {([7, 30, 90] as const).map(days => <button key={days} type="button" aria-pressed={period === days}
             onClick={() => setPeriod(days)}>{days} дн.</button>)}
@@ -360,8 +350,7 @@ function Overview() {
             <Metric icon="assignment" label="Пользователи" value={value.data.totals.users} detail="Всего аккаунтов" tone="blue" />
             <Metric icon="schedule" label="Активные" value={value.data.totals.activeUsers} detail={`За ${period} дн.`} tone="hero" />
             <Metric icon="verified" label="Подтверждённая почта" value={value.data.totals.verifiedUsers} detail="Всего аккаунтов" tone="mint" />
-            <Metric icon="description" label="Заявки" value={value.data.totals.applications}
-              detail={`${number.format(value.data.totals.draftApplications)} черновиков · ${number.format(value.data.totals.readyApplications)} готовых`} tone="amber" />
+            <Metric icon="bookmark" label="В избранном" value={value.data.totals.favorites} detail="Сохранений во всех аккаунтах" tone="amber" />
           </dl>
           <div className="admin-overview-grid">
             <Trend key={period} series={value.data.series} trackingSince={value.data.trackingSince} />
