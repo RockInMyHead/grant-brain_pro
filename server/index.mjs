@@ -28,6 +28,15 @@ function staticFiles() {
     const mime = contentTypes[extname(name)]
     if (mime) files.set('/' + name, { mime, data: readFileSync(resolve(dir, name)) })
   }
+  for (const name of readdirSync(dir)) {
+    if (/^yandex_[a-z0-9]+\.html$/.test(name)) {
+      files.set('/' + name, {
+        mime: 'text/html; charset=utf-8',
+        data: readFileSync(resolve(dir, name)),
+        cacheControl: 'no-cache',
+      })
+    }
+  }
   return files
 }
 function json(res, code, value) {
@@ -100,7 +109,7 @@ export function start({
         res.writeHead(200, {
           'Content-Type': file.mime,
           'Content-Length': file.data.length,
-          'Cache-Control': 'public,max-age=31536000,immutable',
+          'Cache-Control': file.cacheControl ?? 'public,max-age=31536000,immutable',
         })
         return res.end(req.method === 'HEAD' ? undefined : file.data)
       }
