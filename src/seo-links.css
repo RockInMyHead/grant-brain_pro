@@ -1,0 +1,60 @@
+.catalog-related, .program-related, .inn-related {
+  display: grid;
+  gap: 18px;
+  margin-top: 34px;
+  padding-bottom: 30px;
+}
+.seo-popular {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding: 15px 18px;
+  border: 1px solid #dfe6f5;
+  border-radius: 16px;
+  background: white;
+  font-size: 14px;
+}
+.seo-popular a { color: #204de2; font-weight: 560; }
+.seo-popular a:hover { text-decoration: underline; }
+.seo-related {
+  margin-top: 34px;
+  padding: 24px 28px;
+  border: 1px solid #dfe6f5;
+  border-radius: 20px;
+  background: #f7f9ff;
+}
+.seo-related > .seo-related-title {
+  margin: 0 0 14px;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -.03em;
+  font-weight: 620;
+  color: #101931;
+}
+.seo-related ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.seo-related a {
+  display: inline-flex;
+  padding: 8px 12px;
+  border: 1px solid #d3def8;
+  border-radius: 20px;
+  background: white;
+  color: #204de2;
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1.25;
+}
+.seo-related a:hover { border-color: #9ab1fb; }
+@media (max-width: 760px) {
+  .catalog-related, .program-related, .inn-related { margin-top: 24px; padding-bottom: 18px; }
+  .seo-popular { padding: 14px 15px; font-size: 13px; }
+  .seo-related { margin-top: 24px; padding: 18px 16px; border-radius: 17px; }
+  .seo-related > .seo-related-title { font-size: 18px; }
+  .seo-related a { font-size: 13px; }
+}

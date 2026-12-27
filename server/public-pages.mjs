@@ -1,5 +1,6 @@
 import { publicCatalog } from './admin.mjs'
 import { snapshot } from './registry.mjs'
+import { feedIndex } from './indexing.mjs'
 import {
   categoryNames, indexableProgram, journalEntries, listedStatuses, prepareCatalog, programTypes, renderPage,
 } from '../dist/server/server-render.js'
@@ -44,6 +45,7 @@ export function publicPages({ db, template, origin, catalogSnapshot }) {
   let data = catalogSnapshot ? prepareCatalog(catalogSnapshot) : null
   let readAt = 0
   let sitemapBody
+  let feedBody
   const cache = new Map()
   const journal = new Set(['/journal', ...journalEntries.map(entry => entry.path)])
   const empty = { programs: [], regions: [], runs: [], feeds: [] }
@@ -53,20 +55,29 @@ export function publicPages({ db, template, origin, catalogSnapshot }) {
   const shell = template.replace(module, '')
   return function respond(path, query, localOrigin) {
     if (path === '/robots.txt') {
+      const rule = 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\n'
       return {
         code: 200, type: 'text/plain; charset=utf-8',
-        body: 'User-agent: *\nDisallow: /api/\n' + (origin ? '\nSitemap: ' + origin + '/sitemap.xml\n' : ''),
+        body: rule + (origin ? '\nSitemap: ' + origin + '/sitemap.xml\n' : ''),
       }
     }
     if (!journal.has(path) && (!data || (!catalogSnapshot && Date.now() - readAt > 60_000))) {
       data = prepareCatalog(publicCatalog(snapshot(db)))
       readAt = Date.now()
       sitemapBody = undefined
+      feedBody = undefined
       cache.clear()
     }
     if (path === '/sitemap.xml') {
       sitemapBody ??= sitemap(data, origin ?? localOrigin)
       return { code: 200, type: 'application/xml; charset=utf-8', body: sitemapBody,
+        ...(origin ? {} : { robots: 'noindex' }),
+      }
+    }
+    if (path === '/feed.xml') {
+      sitemapBody ??= sitemap(data, origin ?? localOrigin)
+      feedBody ??= feedIndex(sitemapBody, origin ?? localOrigin)
+      return { code: 200, type: 'application/rss+xml; charset=utf-8', body: feedBody,
         ...(origin ? {} : { robots: 'noindex' }),
       }
     }

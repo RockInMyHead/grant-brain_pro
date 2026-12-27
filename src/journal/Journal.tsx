@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { Insert } from './Inserts'
 import { Header, mark } from '../Header'
 import { Icon } from '../shared'
+import { SeoLinks } from '../SeoLinks'
 import { PageMetadata, missingPage, type Page } from '../PublicPage'
 import { stories, topics, type Story } from './content'
 
@@ -67,6 +68,13 @@ function JournalIndex() {
         {filtered.map(story => <StoryLink key={story.slug} story={story} />)}
       </div>
     </section>
+    <SeoLinks title="Подборки программ по виду поддержки" links={[
+      { href: '/catalog?kind=0', label: 'Гранты для бизнеса' },
+      { href: '/catalog?kind=1', label: 'Субсидии для бизнеса' },
+      { href: '/catalog?kind=2', label: 'Льготные займы и кредиты' },
+      { href: '/catalog?kind=3', label: 'Акселераторы' },
+      { href: '/podbor', label: 'Подбор мер поддержки по ИНН' },
+    ]} />
     <Footer />
   </main>
 }
@@ -163,6 +171,13 @@ function Article({ story }: { story: Story }) {
         {related.map(item => <StoryLink story={item} key={item.slug} />)}
       </div>
     </section>
+    <SeoLinks title="Подборки программ по виду поддержки" links={[
+      { href: '/catalog?kind=0', label: 'Гранты для бизнеса' },
+      { href: '/catalog?kind=1', label: 'Субсидии для бизнеса' },
+      { href: '/catalog?kind=2', label: 'Льготные займы и кредиты' },
+      { href: '/catalog?kind=3', label: 'Акселераторы' },
+      { href: '/podbor', label: 'Подбор мер поддержки по ИНН' },
+    ]} />
     <Footer />
   </main>
 }

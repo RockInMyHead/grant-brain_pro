@@ -195,7 +195,11 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
 
   const robots = await get('/robots.txt')
   assert.equal(robots.status, 200)
-  assert.match(await robots.text(), /^User-agent: \*\nDisallow: \/api\/\n\nSitemap: https:\/\/grantbrain.ru\/sitemap.xml\n$/)
+  assert.match(await robots.text(), /^User-agent: \*\nAllow: \/\nDisallow: \/api\/\nDisallow: \/admin\n\nSitemap: https:\/\/grantbrain.ru\/sitemap.xml\n$/)
+  const feed = await get('/feed.xml')
+  assert.equal(feed.status, 200)
+  assert.match(feed.headers.get('content-type'), /application\/rss\+xml/)
+  assert.match(await feed.text(), /<item><link>https:\/\/grantbrain.ru\/<\/link><\/item>/)
   const sitemap = await get('/sitemap.xml')
   assert.equal(sitemap.status, 200)
   assert.match(sitemap.headers.get('content-type'), /application\/xml/)

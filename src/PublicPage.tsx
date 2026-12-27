@@ -4,6 +4,7 @@ import { AdminLogin } from './Admin'
 import { Catalog, countLabel, listedStatuses, selectCatalog, types } from './Catalog'
 import { InnSearch } from './InnSearch'
 import { ProgramDetail } from './Programs'
+import { SeoLinks, browseCollections, relatedCatalogLinks } from './SeoLinks'
 import { sky, type CatalogState, type Program } from './shared'
 import welcome from './home-content.json'
 
@@ -76,8 +77,13 @@ function catalogPage(query: URLSearchParams, data: CatalogState, saved: string[]
     (!query.has('kind') || params.has('kind')) && (!query.has('region') || params.has('region')) &&
     !(region && kind)
   const suffix = page > 1 ? ' · страница ' + page : ''
+  const pageTitle = region
+    ? heading + suffix + ' | Grantbrain'
+    : (page > 1
+      ? heading + ' · страница ' + page
+      : (kind ? types[Number(kind)] + ' для бизнеса' : 'Гранты, субсидии, займы и акселераторы для бизнеса')) + ' | Grantbrain'
   return {
-    title: heading + suffix + ' | Grantbrain',
+    title: pageTitle,
     description: shorten(heading + suffix + '. В подборке ' + countLabel(total) + '. ' +
       (breakdown ? breakdown + '. ' : '') + 'Суммы, сроки, условия и документы организаторов.'),
     canonical: landing ? '/catalog' + (params.size ? '?' + params : '') : undefined,
@@ -85,7 +91,19 @@ function catalogPage(query: URLSearchParams, data: CatalogState, saved: string[]
     schema: 'CollectionPage',
     breadcrumbs: [heading],
     selection,
-    content: <Catalog query={query} selection={selection} />,
+    content: (
+      <>
+        <Catalog query={query} selection={selection} />
+        <div className="container catalog-related">
+          <SeoLinks title="Подборки мер поддержки" links={browseCollections(data.programs)} />
+          <nav className="seo-popular" aria-label="Популярные статьи">
+            <a href="/journal/kak-nayti-podderzhku">Где искать господдержку для бизнеса</a>
+            <a href="/journal/podbor-po-inn">Как подобрать меры поддержки по ИНН</a>
+            <a href="/journal/pravila-otbora">Как читать положение о конкурсе</a>
+          </nav>
+        </div>
+      </>
+    ),
   }
 }
 
@@ -98,7 +116,7 @@ function programPage(p: Program): Page {
     ? shorten(quoted, 85) + ' · ' + p.type
     : shorten(title, 85)
   const region = p.region !== 'Регион не указан' && !name.includes(p.region) ? shorten(p.region, 42) : ''
-  const facts = [name, region, p.amount, p.statusText, deadline && 'до ' + deadline].filter(Boolean)
+  const facts = [name, region, p.statusText, deadline && 'до ' + deadline, p.amount].filter(Boolean)
   const detail = p.details?.overview || p.details?.eligibility || p.description || p.indexSummary
   if (detail && plain(detail) !== title && !detail.startsWith('Оператор —')) facts.push(detail)
   return {
@@ -109,7 +127,18 @@ function programPage(p: Program): Page {
     indexable: indexableProgram(p),
     breadcrumbs: ['Каталог программ', p.title],
     program: p,
-    content: <ProgramDetail program={p} />,
+    content: (
+      <>
+        <ProgramDetail program={p} />
+        <div className="container program-related">
+          <SeoLinks title="Другие подборки" links={[
+            ...relatedCatalogLinks([p]),
+            { href: '/podbor', label: 'Подобрать по ИНН' },
+            { href: '/catalog', label: 'Весь каталог программ' },
+          ]} />
+        </div>
+      </>
+    ),
   }
 }
 
@@ -126,7 +155,14 @@ export function resolvePage(path: string, query: URLSearchParams, data: CatalogS
     title: 'Подбор мер поддержки бизнеса по ИНН для ИП и компаний | Grantbrain',
     description: 'Введите ИНН организации или ИП. Grantbrain проверит данные ФНС и подберёт программы поддержки с учётом региона, основного ОКВЭД и категории МСП.',
     canonical: '/podbor', schema: 'WebPage', breadcrumbs: ['Подбор по ИНН'],
-    content: <InnSearch />,
+    content: (
+      <>
+        <InnSearch />
+        <div className="container inn-related">
+          <SeoLinks title="Если нужен каталог" links={browseCollections(data.programs)} />
+        </div>
+      </>
+    ),
   }
   if (path === '/admin') return {
     title: 'Вход в админку — Grantbrain',
@@ -154,6 +190,7 @@ export function PageHead({ page, origin }: MetaProps) {
   return <>
     <title {...initial}>{title}</title>
     <meta {...initial} name="robots" content={robotsFor(page, origin)} />
+    {url && <link {...initial} rel="alternate" type="application/rss+xml" title="Grantbrain" href={origin + '/feed.xml'} />}
     {description && <>
       <meta {...initial} name="description" content={description} />
       <meta {...initial} property="og:title" content={title} />
