@@ -81,6 +81,7 @@ test('Админка проверяет доступ, считает событ�
   await once(server, 'listening')
   const origin = 'http://127.0.0.1:' + server.address().port
 
+
   async function request(path, { client = {}, body, status = 200 } = {}) {
     const response = await fetch(origin + '/api' + path, {
       method: body ? 'POST' : 'GET',
@@ -139,9 +140,17 @@ test('Админка проверяет доступ, считает событ�
   assert.equal(initialAudit.origin, null)
   assert.equal(initialAudit.traffic.total, 0)
   assert.equal(initialAudit.traffic.visitors, 0)
+  assert.equal(initialAudit.traffic.innLookups, 0)
   assert.deepEqual(initialAudit.traffic.sources, [])
   assert.deepEqual(initialAudit.history, [])
   assert.deepEqual(await request('/admin/seo?progress=1', { client: admin }), { progress: null, error: null })
+
+  await request('/support/by-inn', { client: admin, body: { inn: '77030058407' }, status: 400 })
+  const beforeInn = await request('/admin/seo', { client: admin })
+  assert.equal(beforeInn.traffic.innLookups, 0)
+  const afterInn = await request('/admin/seo', { client: admin })
+  assert.equal(afterInn.traffic.innLookups, 0)
+  assert.equal(afterInn.traffic.total, 0)
 
   const { items } = await request('/catalog')
   const [program] = items

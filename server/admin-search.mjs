@@ -100,5 +100,5 @@ export function createAdminSearch(db, { origin, template }) {
     if (worker) void worker.terminate()
   }
 
-  return { read, start, status, close, record: traffic.record }
+  return { read, start, status, close, record: traffic.record, recordInnLookup: traffic.recordInnLookup }
 }

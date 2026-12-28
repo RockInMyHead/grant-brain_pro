@@ -105,6 +105,10 @@ export function createSearchTraffic(db) {
       date TEXT NOT NULL, visitor TEXT NOT NULL, day_count INTEGER NOT NULL CHECK(day_count>0),
       PRIMARY KEY(date, visitor)
     ) STRICT, WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS inn_lookups (
+      date TEXT NOT NULL, count INTEGER NOT NULL CHECK(count>0),
+      PRIMARY KEY(date)
+    ) STRICT, WITHOUT ROWID;
   `)
   const started = Date.now()
   db.prepare('INSERT OR IGNORE INTO search_tracking(id, started_at) VALUES (1, ?)').run(started)
@@ -121,15 +125,23 @@ export function createSearchTraffic(db) {
     INSERT INTO site_visitors(date, visitor, day_count) VALUES (?, ?, 1)
     ON CONFLICT(date, visitor) DO UPDATE SET day_count = day_count + 1
   `)
+  const incrementInnLookup = db.prepare(`
+    INSERT INTO inn_lookups(date, count) VALUES (?, 1)
+    ON CONFLICT(date) DO UPDATE SET count = count + 1
+  `)
   const visitTotal = db.prepare(`
     SELECT coalesce(sum(count), 0) AS count FROM site_visits WHERE date BETWEEN ? AND ?
   `)
   const visitorTotal = db.prepare(`
     SELECT count(DISTINCT visitor) AS count FROM site_visitors WHERE date BETWEEN ? AND ?
   `)
+  const innLookupTotal = db.prepare(`
+    SELECT coalesce(sum(count), 0) AS count FROM inn_lookups WHERE date BETWEEN ? AND ?
+  `)
   const prune = db.prepare('DELETE FROM search_traffic WHERE date < ?')
   const pruneVisits = db.prepare('DELETE FROM site_visits WHERE date < ?')
   const pruneVisitors = db.prepare('DELETE FROM site_visitors WHERE date < ?')
+  const pruneInnLookups = db.prepare('DELETE FROM inn_lookups WHERE date < ?')
   const totals = db.prepare(`
     SELECT source AS name, sum(count) AS count FROM search_traffic
     WHERE date BETWEEN ? AND ? GROUP BY source ORDER BY count DESC, source
@@ -137,7 +149,17 @@ export function createSearchTraffic(db) {
   prune.run(firstDay(started))
   pruneVisits.run(firstDay(started))
   pruneVisitors.run(firstDay(started))
+  pruneInnLookups.run(firstDay(started))
   let lastPruned = moscowDate(started)
+  function pruneOld(now) {
+    const today = moscowDate(now)
+    if (today === lastPruned) return
+    prune.run(firstDay(now))
+    pruneVisits.run(firstDay(now))
+    pruneVisitors.run(firstDay(now))
+    pruneInnLookups.run(firstDay(now))
+    lastPruned = today
+  }
   return {
     record(req) {
       if (!isVisit(req)) return
@@ -149,15 +171,20 @@ export function createSearchTraffic(db) {
         const visitor = visitorToken(req.headers)
         if (visitor) incrementVisitor.run(today, visitor)
         if (name) increment.run(today, name)
-        if (today !== lastPruned) {
-          prune.run(firstDay(now))
-          pruneVisits.run(firstDay(now))
-          pruneVisitors.run(firstDay(now))
-          lastPruned = today
-        }
+        pruneOld(now)
       } catch (error) {
         // A failed metric must not interrupt a public response or expose request details.
         console.error('Traffic write failed', error.code ?? error.name)
+      }
+    },
+    recordInnLookup(now = Date.now()) {
+      const today = moscowDate(now)
+      try {
+        incrementInnLookup.run(today)
+        pruneOld(now)
+      } catch (error) {
+        // A failed metric must not interrupt the search response or expose request details.
+        console.error('INN lookup write failed', error.code ?? error.name)
       }
     },
     report() {
@@ -170,6 +197,7 @@ export function createSearchTraffic(db) {
         since, days,
         total: visitTotal.get(from, to).count,
         visitors: visitorTotal.get(from, to).count,
+        innLookups: innLookupTotal.get(from, to).count,
         sources,
       }
     },

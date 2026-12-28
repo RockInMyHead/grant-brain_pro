@@ -40,6 +40,11 @@ test('Уникальные пользователи за день считают
   traffic.record(visit('https://ya.ru/', { cookie: 'gb_visitor=' + b }))
   assert.equal(traffic.report().visitors, 2)
   assert.equal(traffic.report().total, 3)
+  assert.equal(traffic.report().innLookups, 0)
+  traffic.recordInnLookup()
+  traffic.recordInnLookup()
+  assert.equal(traffic.report().innLookups, 2)
+  assert.equal(traffic.report().total, 3)
 })
 
 test('Переходы из поиска и ИИ агрегируются без URL, запросов и данных пользователя', t => {
@@ -117,6 +122,7 @@ test('Скользящие 30 дней по Москве и начало зам�
   t.mock.method(Date, 'now', () => now)
   let traffic = createSearchTraffic(db)
   traffic.record(visit('https://www.perplexity.ai/'))
+  traffic.recordInnLookup()
   now += 1
   traffic.record(visit('https://www.perplexity.ai/'))
   assert.equal(db.prepare('SELECT count(*) AS n FROM search_traffic').get().n, 2)
@@ -125,15 +131,18 @@ test('Скользящие 30 дней по Москве и начало зам�
   traffic = createSearchTraffic(db)
   now = Date.parse('2027-01-29T20:59:59.999Z')
   assert.deepEqual(traffic.report(), {
-    since, days: 30, total: 2, visitors: 0, sources: [{ name: 'Perplexity', group: 'ai', count: 2 }],
+    since, days: 30, total: 2, visitors: 0, innLookups: 1, sources: [{ name: 'Perplexity', group: 'ai', count: 2 }],
   })
   now += 1
   assert.deepEqual(traffic.report().sources, [{ name: 'Perplexity', group: 'ai', count: 1 }])
   assert.equal(traffic.report().total, 1)
+  assert.equal(traffic.report().innLookups, 0)
   now += 86_400_000
   assert.deepEqual(traffic.report().sources, [])
   assert.equal(traffic.report().total, 0)
   traffic.record(visit('https://claude.ai/'))
+  traffic.recordInnLookup()
   assert.equal(db.prepare('SELECT count(*) AS n FROM search_traffic').get().n, 1)
   assert.equal(traffic.report().total, 1)
+  assert.equal(traffic.report().innLookups, 1)
 })

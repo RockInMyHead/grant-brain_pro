@@ -109,6 +109,7 @@ export function api(db, searchAdmin) {
       limit('support:' + (user ? 'account:' + user.id : 'guest:' + ip), 30)
       // Never hold an SQLite transaction during network I/O.
       const business = await lookupBusiness(inn)
+      searchAdmin.recordInnLookup()
       const catalog = transaction(db, () => publicCatalog(snapshot(db)), { readOnly: true })
       const matches = matchSupport(business.profile, catalog)
       return { ...business, matches }

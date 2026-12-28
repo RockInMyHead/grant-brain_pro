@@ -55,6 +55,7 @@ export type Traffic = {
   since: string
   total: number
   visitors: number
+  innLookups: number
   sources: { name: string; group: 'search' | 'ai'; count: number }[]
 }
 type History = { at: string; total: number; indexable: number; affected: number; sources: number }[]
@@ -159,6 +160,7 @@ function TrafficPanel({ traffic }: { traffic: Traffic }) {
       <dl className="seo-traffic-totals">
         <div><dt>Пользователи на сайте</dt><dd>{number(traffic.total)}</dd></div>
         <div><dt>Уникальные за день</dt><dd>{number(traffic.visitors)}</dd></div>
+        <div><dt>Вводы ИНН</dt><dd>{number(traffic.innLookups)}</dd></div>
         <div><dt>Поисковые системы</dt><dd>{number(totals('search'))}</dd></div>
         <div><dt>ИИ-сервисы</dt><dd>{number(totals('ai'))}</dd></div>
       </dl>

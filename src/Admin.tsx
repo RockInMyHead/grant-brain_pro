@@ -353,6 +353,8 @@ function Overview() {
             <Metric icon="schedule" label="Активные" value={value.data.totals.activeUsers} detail={`За ${period} дн.`} tone="hero" />
             <Metric icon="auto_awesome" label="Пользователи на сайте" value={visitors?.total ?? '…'}
               detail={traffic.value?.error ? 'Не удалось загрузить' : `Уникальные за день: ${number.format(visitors?.visitors ?? 0)}`} tone="blue" />
+            <Metric icon="search" label="Вводы ИНН" value={visitors?.innLookups ?? '…'}
+              detail={traffic.value?.error ? 'Не удалось загрузить' : 'Подборы по номеру ИНН'} tone="amber" />
             <Metric icon="verified" label="Подтверждённая почта" value={value.data.totals.verifiedUsers} detail="Всего аккаунтов" tone="mint" />
             <Metric icon="bookmark" label="В избранном" value={value.data.totals.favorites} detail="Сохранений во всех аккаунтах" tone="blue" />
           </dl>
