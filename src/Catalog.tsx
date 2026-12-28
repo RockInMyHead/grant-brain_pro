@@ -1,3 +1,4 @@
+import { offerLabel } from './registry'
 import { useEffect, useState } from 'react'
 import {
   Bookmark,
@@ -207,19 +208,22 @@ export function CatalogRow({ program: p, lazy, match }: {
             <ul>{match.reasons.map(reason => <li key={reason}><Icon name="check" size={17} />{reason}</li>)}</ul>
             {match.checks.length > 0 && <div>{match.checks.join(' ')}</div>}
           </div>
-        ) : p.description && <p>{p.description}</p>}
+        ) : p.description && <p>{p.description.length > 225 ? p.description.slice(0, 222).replace(/\s+\S*$/, '') + '…' : p.description}</p>}
         <div className="catalog-origin">
-          {p.sourceName} · <time dateTime={p.asOf ?? p.checked}>{formatTime(p.asOf ?? p.checked.slice(0, 10))}</time>
+          {p.details?.reference
+            ? <>{p.details.reference.kind === 'gisp' ? 'ГИСП' : 'Данные организатора'} · <time dateTime={p.details.reference.checked}>{formatTime(p.details.reference.checked.slice(0, 10))}</time></>
+            : <>{p.sourceName} · <time dateTime={p.asOf ?? p.checked}>{formatTime(p.asOf ?? p.checked.slice(0, 10))}</time></>}
         </div>
         <div className="catalog-date">
           <Icon name="calendar_month" size={18} />
           <span data-state={p.status}>{p.statusText}</span>
+          {!p.deadline && p.details?.frequency && !p.period && <> · {p.details.frequency}</>}
           {p.deadline && <> · <time dateTime={p.deadlineAt || p.deadline}>{p.dateLabel}</time></>}
         </div>
       </div>
       <div className="catalog-offer">
         <div>
-          <strong className={!p.max ? 'amount-missing' : ''}>{p.amount || 'Сумма не указана'}</strong>
+          <strong className={!p.max ? 'amount-missing' : ''}>{offerLabel(p)}</strong>
           <span className="catalog-bookmark">
             <Bookmark id={p.id} />
           </span>

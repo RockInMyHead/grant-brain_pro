@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { publicCatalog } from '../server/admin.mjs'
 import { connect } from '../server/database.mjs'
-import { snapshot } from '../server/registry.mjs'
+import { snapshot, catalogItems } from '../server/registry.mjs'
 import { auditSite } from '../server/search-audit.mjs'
 import { indexableProgram, listedStatuses, pageSize, prepareCatalog } from '../dist/server/server-render.js'
 
@@ -18,13 +18,18 @@ function sample() {
     const data = publicCatalog(snapshot(db))
     const { programs } = prepareCatalog(data)
     const official = programs.find(p => indexableProgram(p) && p.details?.url)
-    const secondary = programs.find(p => p.secondary && !p.details && !p.official)
+    // Exercise the pre-enrichment path using a genuine raw index row, even
+    // when every published card now has an official source.
+    const raw = catalogItems(db.prepare(`SELECT m.*,f.secondary FROM registry.measures m
+      JOIN registry.feeds f ON f.id=m.source WHERE f.secondary=1 AND m.archived=0`).all())
+    const rawItem = raw.find(p => !p.details && p.id !== official?.id)
+    const secondary = prepareCatalog({ ...data, items: [rawItem] }).programs[0]
     assert(official && secondary, 'Для теста нужны карточки с условиями и записи из индекса.')
     const selected = programs.filter(p => listedStatuses.includes(p.status)).slice(0, pageSize + 1)
     assert(selected.length > pageSize, 'Для теста нужны две страницы каталога.')
     const ids = new Set([official, secondary, ...selected].map(p => p.id))
     return {
-      registry: { ...data, items: data.items.filter(p => ids.has(p.id)), regions: data.regions.slice(0, 1) },
+      registry: { ...data, items: [...data.items.filter(p => ids.has(p.id) && p.id !== rawItem.id), rawItem], regions: data.regions.slice(0, 1) },
       official, secondary,
     }
   } finally {

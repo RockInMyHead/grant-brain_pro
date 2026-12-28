@@ -179,6 +179,8 @@ export function normalize(value, source) {
         terms: tidy(value.details.terms, 1200),
         uses: tidy(value.details.uses, 1000),
         documents: tidy(value.details.documents, 1600),
+        ...(value.details.frequency && { frequency: tidy(value.details.frequency, 140) }),
+        ...(value.details.procedure && { procedure: tidy(value.details.procedure, 1000) }),
         stages: (value.details.stages || [])
           .slice(0, 12)
           .map((stage) => ({

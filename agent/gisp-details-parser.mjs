@@ -8,7 +8,7 @@ const sections = {
   applicant:
     /^(?:требования к заявителю|требования к участник(?:ам|у)(?: отбора)?|кто может (?:получить|подать заявку))$/iu,
   documents: /^(?:(?:необходимые )?документы|(?:перечень|список) документов|нпа и другие документы)$/iu,
-  procedure: /^(?:как подать заявку|форма подачи заявки|порядок получения меры(?: поддержки)?)$/iu,
+  procedure: /^(?:как подать заявку|форма подачи заявки|порядок получения меры(?: поддержки)?|этапы получения меры поддержки)$/iu,
 }
 const blockTags = new Set(['p', 'li', 'dt', 'dd', 'td', 'th', 'tr', 'div', 'section', 'article'])
 
@@ -194,8 +194,8 @@ function operatorOn($) {
 function availabilityOn($) {
   const label = 'регулярность оказания меры поддержки'
   const allowed =
-    /^(?:на регулярной основе|круглогодично|ежегодно|ежеквартально|на постоянной основе)$/iu
-  for (const element of $('tr,dt,span,div,p').toArray()) {
+    /^(?:на регулярной основе|круглогодично|ежегодно|ежеквартально|ежемесячно|единоразово|на постоянной основе)$/iu
+  for (const element of $('th,td,tr,dt,span,div,p').toArray()) {
     if (clean($(element).text()).toLowerCase() !== label) continue
     const value = clean($(element).next().text())
     if (allowed.test(value)) return value[0].toUpperCase() + value.slice(1)
@@ -219,14 +219,16 @@ export function parseGispDetails({
   if (!title || (!purpose.length && !benefits.length)) throw Error('Не распознана карточка меры ГИСП')
   const applicant = contentBlock(page(requirementsHtml), sections.applicant)
   const documents = contentBlock(page(documentsHtml) || overviewPage, sections.documents)
-  const procedure = contentBlock(page(procedureHtml) || page(eventsHtml), sections.procedure)
+  const procedure = contentBlock(page(procedureHtml) || overviewPage, sections.procedure)
   const funding = parseGispFunding([...benefits, ...purpose])
   const intake = intakeEvent(page(eventsHtml), now)
-  if (!intake.period) intake.period = availabilityOn(overviewPage)
+  const frequency = availabilityOn(overviewPage)
   return {
     title,
     overview: purpose.join(' ').slice(0, 1450) || null,
     operator: operatorOn(overviewPage),
+    frequency,
+    procedure: procedure.lines.join(' ').slice(0, 1000) || null,
     eligibility: applicant.lines.join(' ').slice(0, 1450) || null,
     uses: benefits.join(' ').slice(0, 1450) || null,
     stages: funding.stages,

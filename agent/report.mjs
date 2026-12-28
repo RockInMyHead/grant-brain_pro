@@ -39,7 +39,7 @@ export function report(db, out) {
     byType = {},
     problems = [],
     index = new Map()
-  const published = new Map(catalogItems(rows, now).map((item) => [item.id, item]))
+  const published = new Map(catalogItems(rows, now, db.prepare('SELECT target,url,data FROM support_facts').all()).map((item) => [item.id, item]))
   const all = [
     [
       'ID',
@@ -71,6 +71,7 @@ export function report(db, out) {
       'Сведения организатора',
       'Сверка суммы и сроков',
       'Сведения из индекса',
+      'Назначение', 'Периодичность', 'Последнее найденное событие', 'Как подать', 'НПА', 'Источник дополнения', 'Дата сверки дополнения',
     ],
   ]
   for (const r of rows) {
@@ -124,9 +125,33 @@ export function report(db, out) {
       p.details?.url,
       p.official?.url,
       p.indexSummary,
+      p.details?.overview, p.details?.frequency,
+      p.details?.pastEvent && p.details.pastEvent.start + ' — ' + p.details.pastEvent.end,
+      p.details?.procedure, p.details?.regulation, p.details?.reference?.url, p.details?.reference?.checked,
     ])
   }
+  const active = [...published.values()].filter(p => p.status !== 'archived')
+  function coverage(programs) {
+    const matching = fn => programs.filter(fn).length
+    return {
+      total: programs.length,
+      withContent: matching(p => ['overview','eligibility','terms','uses','documents','procedure']
+        .some(key => p.details?.[key]?.trim())),
+      limits: matching(p => p.max || p.details?.stages.some(stage => stage.amount)),
+      eligibility: matching(p => p.details?.eligibility),
+      documentsText: matching(p => p.details?.documents),
+      documentsOrSection: matching(p => p.details?.documents ||
+        p.details?.links.some(l => /документ|положени|шаблон|памятк|заявочн|образец/iu.test(l.label))),
+      withDeadline: matching(p => p.deadline),
+      windowTextOnly: matching(p => !p.deadline && p.period),
+      frequencyOnly: matching(p => !p.deadline && !p.period && p.details?.frequency),
+      pastEventOnly: matching(p => !p.deadline && !p.period && !p.details?.frequency && p.details?.pastEvent),
+      noTiming: matching(p => !p.deadline && !p.period && !p.details?.frequency && !p.details?.pastEvent),
+    }
+  }
   const summary = {
+    nonArchived: coverage(active),
+    nonArchivedGrants: coverage(active.filter(p => p.type === 'Грант')),
     timestamp: new Date(now).toISOString(),
     total: published.size,
     status: count,

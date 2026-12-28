@@ -40,6 +40,16 @@ type RecordData = {
     terms?: string | null
     uses: string | null
     documents?: string | null
+    form?: string
+    frequency?: string
+    procedure?: string
+    regulation?: string
+    level?: string
+    inactive?: boolean
+    conflict?: boolean
+    contact?: string
+    pastEvent?: { start: string; end: string }
+    reference?: { url: string; checked: string; kind: string }
     stages: { name: string; amount: number | null; description: string | null }[]
     links: { label: string; url: string }[]
     source: string
@@ -122,6 +132,20 @@ export function isWebAddress(value?: string): value is string {
   }
 }
 
+export function offerLabel(p: Program) {
+  if (p.amount) return p.amount
+  if (p.details?.stages.some(s => s.amount)) return 'По этапам'
+  if (p.type === 'Акселератор') return 'Акселерация'
+  const form = p.details?.form
+  if (form?.startsWith('Консультационная')) return 'Консультации'
+  if (form?.startsWith('Образовательная')) return 'Обучение'
+  if (form?.startsWith('Регуляторная')) return 'Льгота'
+  if (form?.startsWith('Имущественная')) return 'Имущество'
+  if (form?.includes('внешнеэкономической')) return 'Внешняя торговля'
+  if (p.details?.terms) return 'По условиям программы'
+  return form || p.type
+}
+
 function convert(p: RecordData, feed?: Feed): Program {
   const region = p.region || p.regions.join(', ') || 'Регион не указан'
   const amount = p.max ? 'до ' + price(p.max) + ' ₽' : ''
@@ -131,7 +155,7 @@ function convert(p: RecordData, feed?: Feed): Program {
     index,
     amount,
     region,
-    description: p.description || '',
+    description: p.details?.overview || p.details?.terms || p.details?.uses || p.details?.eligibility || p.description || '',
     sourceUrl: [p.sourceUrl, feed?.url, p.url].find(isWebAddress) ?? p.url,
     official: p.official && isWebAddress(p.official.url) ? p.official : undefined,
     details: p.details && isWebAddress(p.details.url) ? {
@@ -140,8 +164,12 @@ function convert(p: RecordData, feed?: Feed): Program {
     } : undefined,
     secondary: !!feed?.secondary,
     sourceName: feed?.name ?? '',
-    statusText: states[p.status],
-    dateLabel: p.deadline ? 'До ' + formatTime(p.deadline) : p.period || 'Срок не указан',
+    statusText: p.details?.inactive && p.status === 'unknown' ? 'Неактивна в ГИСП'
+      : p.status === 'unknown' && p.details?.pastEvent ? 'Новый отбор не подтверждён'
+      : states[p.status],
+    dateLabel: p.deadline ? (p.status === 'closed' ? 'По ' : 'До ') + formatTime(p.deadline)
+      : p.period || (p.details?.frequency ? 'Периодичность — ' + p.details.frequency
+        : p.details?.pastEvent || p.details?.inactive ? '' : 'Даты приёма не подтверждены'),
   }
 }
 const order: Status[] = ['open', 'upcoming', 'unknown', 'closed', 'stale', 'archived']

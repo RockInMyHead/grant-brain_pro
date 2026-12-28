@@ -1,3 +1,4 @@
+import { installReference, enrich } from './reference.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { mkdirSync } from 'node:fs'
@@ -64,6 +65,7 @@ export function openRegistry(filename = registryPath) {
   ) {
     db.exec('ALTER TABLE regional_operators ADD COLUMN source_url TEXT')
   }
+  installReference(db)
   return db
 }
 const day = 86400000
@@ -164,10 +166,12 @@ export function catalogProgram(db, row, now = Date.now()) {
     ORDER BY m.seen DESC`,
     )
     .all(item.url)
-  return addOfficialDetails(item, supplements, now)
+  const reference = db.prepare('SELECT url,data FROM registry.support_facts WHERE target=?').get(item.id)
+  return enrich(addOfficialDetails(item, supplements, now), reference, now, stateOf)
 }
 
-export function catalogItems(rows, now = Date.now()) {
+export function catalogItems(rows, now = Date.now(), references = []) {
+  const byTarget = new Map(references.map(row => [row.target, row]))
   const details = new Map()
   const items = []
   for (const row of rows) {
@@ -186,6 +190,7 @@ export function catalogItems(rows, now = Date.now()) {
       (details.get(item.url) || []).sort((a, b) => b.seen.localeCompare(a.seen)),
       now,
     )
+    enrich(item, byTarget.get(item.id), now, stateOf)
   }
   return items
 }
@@ -195,12 +200,28 @@ export function snapshot(db) {
   const rows = db
     .prepare(`SELECT m.*,f.secondary FROM registry.measures m JOIN registry.feeds f ON f.id=m.source`)
     .all()
-  const items = catalogItems(rows, now)
+  const items = catalogItems(rows, now, db.prepare('SELECT target,url,data FROM registry.support_facts').all())
   const feeds = db
     .prepare(
       `SELECT id,name,url,secondary,checked,successful,next_due AS nextDue,result,message,as_of AS asOf,total FROM registry.feeds ORDER BY secondary,name`,
     )
     .all()
+  // Catalog clients resolve authoritative attributions through the source list.
+  // These are read-only references, kept out of the scheduled job queue and run metrics.
+  const references = new Map()
+  for (const { official } of items) {
+    if (!official?.source.startsWith('reference:')) continue
+    const id = official.source
+    const { hostname, origin } = new URL(official.url)
+    const source = references.get(id) ?? {
+      id, name: hostname + ' · публикации', url: origin + '/', secondary: 0,
+      checked: official.checked, total: 0, result: 'reference',
+    }
+    source.total++
+    if (official.checked > source.checked) source.checked = official.checked
+    references.set(id, source)
+  }
+  feeds.push(...references.values())
   const regions = db
     .prepare(
       `SELECT c.*,

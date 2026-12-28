@@ -379,3 +379,16 @@
   padding-left: 0;
   list-style: none;
 }
+
+.program-reviewed,
+.program-caution {
+  margin-top: 18px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #f2f6fb;
+  color: var(--pg-sub);
+  line-height: 1.55;
+}
+.program-reviewed a { color: #2057b2; text-decoration: underline; }
+.program-caution { background: #fff5df; color: #744a0f; }
+.program-deadline dd, .program-facts p { overflow-wrap: anywhere; }

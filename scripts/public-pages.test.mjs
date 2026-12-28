@@ -274,8 +274,11 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
 
   const secondaryFeeds = new Set(feeds.filter((feed) => feed.secondary).map((feed) => feed.id))
   const indexed = items.find((p) => p.details && urls.some((url) => url.pathname === '/program/' + p.id))
+  // The enriched index can have no remaining thin cards. An archived or
+  // closed entry still needs a public page with noindex and no sitemap entry.
   const fromIndex = items.find((p) => secondaryFeeds.has(p.source) && !p.details)
-  assert(indexed && fromIndex, 'The real registry must contain official details and index-only records')
+    ?? items.find((p) => secondaryFeeds.has(p.source) && ['archived','closed'].includes(p.status))
+  assert(indexed && fromIndex, 'Нужны доступная и исключённая из индекса программы')
   const { document: official, entity: record } = await crawl('/program/' + indexed.id)
   assert.equal(official('main h1').text(), indexed.title)
   assert.equal(official('.program-deadline a.primary').attr('href'), indexed.details.url)
@@ -291,6 +294,8 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
   const { response: indexOnly, document: thin } = await crawl('/program/' + fromIndex.id)
   assert.equal(indexOnly.headers.get('x-robots-tag'), 'noindex,follow')
   assert.equal(thin('main h1').text(), fromIndex.title)
+  if (fromIndex.details?.overview)
+    assert(thin('.program-conditions').text().includes(fromIndex.details.overview))
   assert(!urls.some((url) => url.pathname === '/program/' + fromIndex.id))
 })
 

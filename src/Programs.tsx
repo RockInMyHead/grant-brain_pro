@@ -1,3 +1,4 @@
+import { offerLabel } from './registry'
 import { Artwork, Icon, type Program } from './shared'
 import { listedStatuses } from './Catalog'
 import './programs.css'
@@ -56,7 +57,7 @@ function ProgramSource({ program }: { program: Program }) {
     maximumFractionDigits: 0,
   })
   const showQuote =
-    evidence &&
+    evidence && !details?.reference &&
     !program.title.startsWith(evidence) &&
     !description?.includes(evidence) &&
     !details?.overview?.includes(evidence) &&
@@ -66,10 +67,13 @@ function ProgramSource({ program }: { program: Program }) {
     <section className="program-panel program-conditions" data-program={program.id}>
       <h2>О программе</h2>
       {details?.overview && <p>{details.overview}</p>}
+      {details?.form && (
+        <p>{details.form}{details.level && ' · ' + details.level.toLowerCase() + ' уровень'}</p>
+      )}
       {details?.operator ? (
         <p>Оператор — {details.operator}</p>
       ) : (
-        description && description !== program.title && description !== details?.overview && <p>{description}</p>
+        !details?.terms && description && description !== details?.eligibility && description !== details?.uses && description !== program.title && description !== details?.overview && <p>{description}</p>
       )}
       {!!details?.stages.length && (
         <div className="program-facts">
@@ -99,7 +103,7 @@ function ProgramSource({ program }: { program: Program }) {
       )}
       {details?.terms && (
         <div className="program-facts">
-          <strong className="program-label">Условия финансирования</strong>
+          <strong className="program-label">Условия программы</strong>
           <p>{details.terms}</p>
         </div>
       )}
@@ -115,14 +119,36 @@ function ProgramSource({ program }: { program: Program }) {
           <p>{details.documents}</p>
         </div>
       )}
+      {details?.procedure && (
+        <div className="program-facts">
+          <strong className="program-label">Как подать заявку</strong>
+          <p>{details.procedure}</p>
+        </div>
+      )}
+      {details?.regulation && (
+        <div className="program-facts">
+          <strong className="program-label">Основание по данным ГИСП</strong>
+          <p>{details.regulation}</p>
+        </div>
+      )}
+      {details?.contact && (
+        <div className="program-facts">
+          <strong className="program-label">Контакт для уточнения условий</strong>
+          <a className="program-link" href={'mailto:' + details.contact}>{details.contact}</a>
+        </div>
+      )}
+      {details?.conflict && <p className="program-caution">
+        В региональном индексе и ГИСП указаны разные лимиты. Здесь приведена сумма из ГИСП.
+        Перед расчётом бюджета проверьте действующую редакцию условий у оператора.
+      </p>}
       {details && (
         <div className="program-facts">
           <h3>Подача и условия</h3>
           <ul className="program-document-links">
             <li>
               <a className="program-link" href={details.url} target="_blank" rel="noopener noreferrer">
-                {details.source === 'gisp-official'
-                  ? 'Открыть официальную карточку ГИСП'
+                {details.source.startsWith('gisp-')
+                  ? 'Условия в ГИСП'
                   : 'Открыть страницу организатора'}{' '}
                 <Icon name="arrow_forward" size={18} />
               </a>
@@ -139,7 +165,7 @@ function ProgramSource({ program }: { program: Program }) {
           </ul>
         </div>
       )}
-      {indexSummary && (!details || !details.stages.length) && (
+      {indexSummary && !details?.reference && (!details || !details.stages.length) && (
         <div className="program-facts">
           <strong className="program-label">Что указано в индексе</strong>
           <p>{indexSummary}</p>
@@ -162,6 +188,13 @@ function ProgramSource({ program }: { program: Program }) {
           {program.secondary ? 'Карточка в ГИСП' : 'Открыть первоисточник'}{' '}
           <Icon name="arrow_forward" size={20} />
         </a>
+      )}
+      {details?.reference && (
+        <p className="program-reviewed">
+          Условия по материалам <a href={details.reference.url} target="_blank" rel="noopener noreferrer">
+            {details.reference.kind === 'gisp' ? 'ГИСП' : 'организатора'}
+          </a>. Сверка от <DateLabel value={details.reference.checked} />.
+        </p>
       )}
       <div className="program-source">
         <div className="program-source-icon">
@@ -226,14 +259,32 @@ export function ProgramDetail({ program }: { program: Program }) {
               {program.deadline ? <time dateTime={program.deadlineAt || program.deadline}>{date}</time> : date}
             </p>
           )}
+          {program.secondary && program.amount && !program.official && (
+            <p className="program-period">Лимит указан по региональному индексу. Проверьте сумму в условиях организатора.</p>
+          )}
+          {program.details?.pastEvent && !program.deadline && (
+            <p className="program-period">
+              Прошлое событие в ГИСП<br />
+              <DateLabel value={program.details.pastEvent.start} /> — <DateLabel value={program.details.pastEvent.end} />
+            </p>
+          )}
+          {!program.deadline && !program.period && program.details?.frequency && (
+            <p className="program-period">Это периодичность программы. Точные даты подачи нужно проверить у организатора.</p>
+          )}
+          {program.status === 'unknown' && !program.deadline && !program.period && !program.details?.frequency &&
+            program.details?.links.some(l => l.url.endsWith('/events')) && (
+            <a className="program-link" href={program.details.links.find(l => l.url.endsWith('/events'))?.url} target="_blank" rel="noopener noreferrer">
+              Посмотреть объявления об отборах ↗
+            </a>
+          )}
           {program.period && program.period !== program.dateLabel && (
             <p className="program-period">{program.period}</p>
           )}
           <dl>
             {!program.amount && (
               <div>
-                <dt>Финансирование</dt>
-                <dd>{program.details?.stages.some(stage => stage.amount !== null) ? 'По этапам' : 'Сумма не указана'}</dd>
+                <dt>Форма поддержки</dt>
+                <dd>{offerLabel(program)}</dd>
               </div>
             )}
             {program.start && (
@@ -266,13 +317,16 @@ export function ProgramDetail({ program }: { program: Program }) {
             )}
             <div>
               <dt>Источник</dt>
-              <dd>{program.sourceName}</dd>
+              <dd>{program.details?.reference
+                ? program.details.reference.kind === 'gisp' ? 'ГИСП' : 'Организатор'
+                : program.sourceName}</dd>
             </div>
             <div>
               <dt>Проверка</dt>
               <dd>
-                {program.details
-                  ? 'Есть сведения от организатора'
+                {program.details?.reference
+                  ? <DateLabel value={program.details.reference.checked} />
+                  : program.details ? 'Есть сведения от организатора'
                   : program.secondary
                     ? 'По индексу'
                     : 'По первоисточнику'}
