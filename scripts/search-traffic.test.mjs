@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import { createSearchTraffic, visitorCookie, visitorToken } from '../server/search-traffic.mjs'
+import { createSearchTraffic, newVisitorToken, validVisitorToken, visitorCookie, visitorToken } from '../server/search-traffic.mjs'
 
 function visit(referer, headers = {}) {
   return {
@@ -12,6 +12,17 @@ function visit(referer, headers = {}) {
     headers: { referer, 'user-agent': 'Mozilla/5.0', ...headers },
   }
 }
+
+test('Cookie посетителя остаётся действительной при обновлении страницы', () => {
+  const now = 1_800_000_000_000
+  const fresh = newVisitorToken(now)
+  const recent = newVisitorToken(now - 3_600_000)
+  const expired = newVisitorToken(now - 31 * 86_400_000)
+  assert.equal(validVisitorToken({ cookie: 'gb_visitor=' + fresh }, now), fresh)
+  assert.equal(validVisitorToken({ cookie: 'gb_visitor=' + recent }, now), recent)
+  assert.equal(validVisitorToken({ cookie: 'gb_visitor=' + expired }, now), undefined)
+  assert.equal(validVisitorToken({ cookie: 'x=1' }, now), undefined)
+})
 
 test('Уникальные пользователи за день считаются по cookie визита', t => {
   const db = new DatabaseSync(':memory:')

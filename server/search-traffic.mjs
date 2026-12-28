@@ -35,9 +35,12 @@ function visitorTimestamp(token) {
   return token ? Number.parseInt(token.slice(0, 8), 16) : 0
 }
 
-export function validVisitorToken(headers) {
+export function validVisitorToken(headers, now = Date.now()) {
   const token = visitorToken(headers)
-  return token && visitorTimestamp(token) >= Math.floor(Date.now() / 1000) ? token : undefined
+  if (!token) return undefined
+  const created = visitorTimestamp(token)
+  const current = Math.floor(now / 1000)
+  return created <= current + 60 && current - created <= visitorMaxAge ? token : undefined
 }
 
 export function isVisitorRequest(headers) {
