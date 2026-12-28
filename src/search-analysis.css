@@ -80,9 +80,11 @@
 .seo-line i { display: block; height: 100%; background: #3157e2; border-radius: inherit; }
 .seo-bars button :is(span:nth-child(3),b), .seo-traffic li b { text-align: end; font-weight: 600; }
 .seo-bars button span:nth-child(3) { color: var(--admin-muted); font-weight: 450; }
-.seo-traffic dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 3px; }
+.seo-traffic dl { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin-top: 3px; }
 .seo-traffic dl div { display: grid; align-content: space-between; gap: 6px; border-left: 3px solid #3157e2; padding-left: 13px; }
-.seo-traffic dl div + div { border-color: #15ac8b; }
+.seo-traffic dl div:nth-child(2) { border-color: #15ac8b; }
+.seo-traffic dl div:nth-child(3) { border-color: #7f5cc7; }
+.seo-traffic dl div:nth-child(4) { border-color: #a17a2d; }
 .seo-traffic dt { color: var(--admin-muted); font-size: 14px; }
 .seo-traffic dd { font-size: 31px; font-weight: 620; line-height: 1; letter-spacing: -.04em; }
 .seo-traffic li { grid-template-columns: 106px 1fr 52px; }
@@ -177,6 +179,7 @@
   .seo-key button { padding-block: 8px; }
   .seo-controls select { flex: 1 1 170px; min-width: 0; }
   .seo-history summary b { display: block; margin-top: 6px; }
+  .seo-traffic dl { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
   .seo-overview > header { align-items: start; }

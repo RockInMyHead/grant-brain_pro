@@ -5,7 +5,7 @@ import mark from './assets/mark.svg'
 import { navigate } from './routes'
 import './account.css'
 import './admin.css'
-import { SearchAnalysis } from './SearchAnalysis'
+import { SearchAnalysis, type Traffic } from './SearchAnalysis'
 
 type Day = { date: string; registrations: number; activeUsers: number | null }
 type EventKind =
@@ -107,12 +107,12 @@ function Avatar({ name, variant = 0 }: { name: string; variant?: number }) {
   return <span className="admin-avatar" data-tone={variant % 4} aria-hidden="true">{initials(name)}</span>
 }
 function Metric({ icon, label, value, detail, tone }: {
-  icon: IconName; label: string; value: number; detail: string; tone: string
+  icon: IconName; label: string; value: number | string; detail: string; tone: string
 }) {
   return (
     <div className="admin-metric" data-tone={tone}>
       <div><span className="admin-metric-icon"><Icon name={icon} size={20} /></span><dt>{label}</dt></div>
-      <dd><strong>{number.format(value)}</strong><span>{detail}</span></dd>
+      <dd><strong>{typeof value === 'number' ? number.format(value) : value}</strong><span>{detail}</span></dd>
     </div>
   )
 }
@@ -336,9 +336,11 @@ function adminLink(event: MouseEvent<HTMLAnchorElement>, href: string) {
 function Overview() {
   const [period, setPeriod] = useState<Period>(30)
   const { value, retry } = useAdminData<Dashboard>(`/api/admin/dashboard?days=${period}`)
+  const traffic = useAdminData<{ traffic: Traffic }>('/api/admin/seo')
+  const visitors = traffic.value?.data?.traffic
   return (
     <section className="admin-overview" aria-labelledby="admin-overview-heading">
-      <header><div><h2 id="admin-overview-heading">Обзор активности</h2><p>Регистрации, входы и изменения в избранном</p></div>
+      <header><div><h2 id="admin-overview-heading">Обзор активности</h2><p>Визиты на сайт, регистрации, входы и изменения в избранном</p></div>
         <div className="admin-period" role="group" aria-label="Период статистики">
           {([7, 30, 90] as const).map(days => <button key={days} type="button" aria-pressed={period === days}
             onClick={() => setPeriod(days)}>{days} дн.</button>)}
@@ -349,8 +351,10 @@ function Overview() {
           <dl className="admin-metrics">
             <Metric icon="assignment" label="Пользователи" value={value.data.totals.users} detail="Всего аккаунтов" tone="blue" />
             <Metric icon="schedule" label="Активные" value={value.data.totals.activeUsers} detail={`За ${period} дн.`} tone="hero" />
+            <Metric icon="auto_awesome" label="Пользователи на сайте" value={visitors?.total ?? '…'}
+              detail={traffic.value?.error ? 'Не удалось загрузить' : `Уникальные за день: ${number.format(visitors?.visitors ?? 0)}`} tone="blue" />
             <Metric icon="verified" label="Подтверждённая почта" value={value.data.totals.verifiedUsers} detail="Всего аккаунтов" tone="mint" />
-            <Metric icon="bookmark" label="В избранном" value={value.data.totals.favorites} detail="Сохранений во всех аккаунтах" tone="amber" />
+            <Metric icon="bookmark" label="В избранном" value={value.data.totals.favorites} detail="Сохранений во всех аккаунтах" tone="blue" />
           </dl>
           <div className="admin-overview-grid">
             <Trend key={period} series={value.data.series} trackingSince={value.data.trackingSince} />

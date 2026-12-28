@@ -8,8 +8,9 @@ import { connect } from './database.mjs'
 import { api } from './api.mjs'
 import { createAdminSearch } from './admin-search.mjs'
 import { handleAuthGet } from './oauth.mjs'
-import { check, HttpError } from './security.mjs'
+import { appendCookie, check, HttpError } from './security.mjs'
 import { configuredOrigin, publicPages } from './public-pages.mjs'
+import { isVisitorRequest, newVisitorToken, validVisitorToken, visitorCookie } from './search-traffic.mjs'
 
 const dir = fileURLToPath(new URL('../dist/', import.meta.url))
 const contentTypes = {
@@ -118,7 +119,19 @@ export function start({
         throw new HttpError(404, 'Ресурс не найден.')
       }
       const { code, type, body, robots } = page(path, new URLSearchParams(search), 'http://127.0.0.1:' + localPort)
-      if (code === 200 && req.method === 'GET' && type.startsWith('text/html')) searchAdmin.record(req)
+      if (code === 200 && req.method === 'GET' && type.startsWith('text/html') && isVisitorRequest(req.headers)) {
+        const visitor = validVisitorToken(req.headers)
+        if (visitor) {
+          searchAdmin.record(req)
+        } else {
+          const token = newVisitorToken()
+          appendCookie(res, visitorCookie(token))
+          searchAdmin.record({
+            ...req,
+            headers: { ...req.headers, cookie: (req.headers.cookie ? req.headers.cookie + '; ' : '') + 'gb_visitor=' + token },
+          })
+        }
+      }
       if (robots) res.setHeader('X-Robots-Tag', robots)
       const compress = body.length > 4096 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')
       res.writeHead(code, {

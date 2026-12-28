@@ -50,9 +50,11 @@ type State = {
   progress: { startedAt: string; done: number; total: number } | null
   error: string | null
 }
-type Traffic = {
+export type Traffic = {
   days: number
   since: string
+  total: number
+  visitors: number
   sources: { name: string; group: 'search' | 'ai'; count: number }[]
 }
 type History = { at: string; total: number; indexable: number; affected: number; sources: number }[]
@@ -154,7 +156,9 @@ function TrafficPanel({ traffic }: { traffic: Traffic }) {
         <strong className="admin-panel-title">Переходы на сайт</strong>
         <p>За {traffic.days} дней · учёт с {shortDate(traffic.since)} мск</p>
       </div></header>
-      <dl>
+      <dl className="seo-traffic-totals">
+        <div><dt>Пользователи на сайте</dt><dd>{number(traffic.total)}</dd></div>
+        <div><dt>Уникальные за день</dt><dd>{number(traffic.visitors)}</dd></div>
         <div><dt>Поисковые системы</dt><dd>{number(totals('search'))}</dd></div>
         <div><dt>ИИ-сервисы</dt><dd>{number(totals('ai'))}</dd></div>
       </dl>
@@ -165,7 +169,7 @@ function TrafficPanel({ traffic }: { traffic: Traffic }) {
           <b>{number(s.count)}</b>
         </li>)}
       </ul> : <p className="seo-no-traffic">Пока нет переходов с распознанным источником.</p>}
-      <p className="seo-note">Считаем открытия страниц, когда браузер передал источник перехода. Показы, позиции и упоминания в ответах ИИ здесь не измеряются.</p>
+      <p className="seo-note">Учитываем открытия публичных страниц браузерами, без поисковых роботов, предзагрузки и фоновых запросов. Источники перехода считаем, когда браузер передал реферер.</p>
     </section>
   )
 }

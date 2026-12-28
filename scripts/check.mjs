@@ -291,6 +291,8 @@ try {
   assert(accelerators.length)
   for (const href of accelerators) assert.equal(lookup(href).type, 'Акселератор')
   await go('admin', '.admin-shell')
+  await $('.admin-metric').filter({ hasText: 'Пользователи на сайте' }).waitFor()
+  assert(await $('.admin-metric').filter({ hasText: 'Пользователи на сайте' }).locator('strong').innerText())
   await go('confirmation', '.appointments-page')
   await go('sources', '#root .journal-heading')
   assert.equal(page.url(), app.origin + '/journal')

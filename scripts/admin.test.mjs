@@ -137,6 +137,8 @@ test('Админка проверяет доступ, считает событ�
   const initialAudit = await request('/admin/seo', { client: admin })
   assert.equal(initialAudit.report, null)
   assert.equal(initialAudit.origin, null)
+  assert.equal(initialAudit.traffic.total, 0)
+  assert.equal(initialAudit.traffic.visitors, 0)
   assert.deepEqual(initialAudit.traffic.sources, [])
   assert.deepEqual(initialAudit.history, [])
   assert.deepEqual(await request('/admin/seo?progress=1', { client: admin }), { progress: null, error: null })

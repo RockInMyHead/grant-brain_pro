@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto'
+
 const days = 30
 const dayMs = 86_400_000
 const moscowDate = time => new Date(time + 3 * 3_600_000).toISOString().slice(0, 10)
@@ -26,16 +28,57 @@ const services = [
 const groups = new Map(services.map(([name, group]) => [name, group]))
 const hosts = new Map(services.flatMap(([name, , list]) => list.map(host => [host, name])))
 const automated = /bot\b|crawler|spider|slurp|headlesschrome|lighthouse|googleother|google-inspectiontool|(?:chatgpt|perplexity|claude)-user|curl\/|wget\/|python-requests|go-http-client|node-fetch/i
+const visitorMaxAge = 30 * 86_400
+const pageTimeout = 60_000
 
-function referral({ method, headers }) {
-  const from = headers.referer
-  if (method !== 'GET' || typeof from !== 'string' || !/^https?:\/\/[^/\s]/i.test(from)) return
-  if (headers['sec-fetch-dest'] && headers['sec-fetch-dest'] !== 'document') return
-  if (headers['sec-fetch-mode'] && headers['sec-fetch-mode'] !== 'navigate') return
-  if (automated.test(headers['user-agent'])) return
+function visitorTimestamp(token) {
+  return token ? Number.parseInt(token.slice(0, 8), 16) : 0
+}
+
+export function validVisitorToken(headers) {
+  const token = visitorToken(headers)
+  return token && visitorTimestamp(token) >= Math.floor(Date.now() / 1000) ? token : undefined
+}
+
+export function isVisitorRequest(headers) {
+  if (automated.test(headers['user-agent'])) return false
+  if (headers['sec-fetch-dest'] && headers['sec-fetch-dest'] !== 'document') return false
+  if (headers['sec-fetch-mode'] && headers['sec-fetch-mode'] !== 'navigate') return false
   for (const key of ['purpose', 'sec-purpose', 'x-purpose', 'x-moz']) {
-    if (/prefetch|prerender/i.test(headers[key])) return
+    if (/prefetch|prerender/i.test(headers[key])) return false
   }
+  return true
+}
+
+export function newVisitorToken(now = Date.now()) {
+  const seconds = Math.floor(now / 1000).toString(16)
+  return seconds + randomBytes(15).toString('hex').slice(0, 32 - seconds.length)
+}
+
+export function visitorCookie(value) {
+  return 'gb_visitor=' + value + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + visitorMaxAge
+}
+
+export function visitorToken(headers) {
+  const match = /(?:^|;\s*)gb_visitor=([a-f0-9]{32})(?:\s*(?:;|$))/.exec(headers.cookie || '')
+  return match?.[1]
+}
+
+function isVisit({ method, headers }) {
+  if (method !== 'GET') return false
+  if (headers['sec-fetch-dest'] && headers['sec-fetch-dest'] !== 'document') return false
+  if (headers['sec-fetch-mode'] && headers['sec-fetch-mode'] !== 'navigate') return false
+  if (automated.test(headers['user-agent'])) return false
+  for (const key of ['purpose', 'sec-purpose', 'x-purpose', 'x-moz']) {
+    if (/prefetch|prerender/i.test(headers[key])) return false
+  }
+  return true
+}
+
+
+function referral(headers) {
+  const from = headers.referer
+  if (typeof from !== 'string' || !/^https?:\/\/[^/\s]/i.test(from)) return
   if (/[\\\s]/.test(from) || !URL.canParse(from)) return
   const url = new URL(from)
   if (url.username || url.password || url.port) return
@@ -51,6 +94,14 @@ export function createSearchTraffic(db) {
       date TEXT NOT NULL, source TEXT NOT NULL, count INTEGER NOT NULL CHECK(count>0),
       PRIMARY KEY(date, source)
     ) STRICT, WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS site_visits (
+      date TEXT NOT NULL, count INTEGER NOT NULL CHECK(count>0),
+      PRIMARY KEY(date)
+    ) STRICT, WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS site_visitors (
+      date TEXT NOT NULL, visitor TEXT NOT NULL, day_count INTEGER NOT NULL CHECK(day_count>0),
+      PRIMARY KEY(date, visitor)
+    ) STRICT, WITHOUT ROWID;
   `)
   const started = Date.now()
   db.prepare('INSERT OR IGNORE INTO search_tracking(id, started_at) VALUES (1, ?)').run(started)
@@ -59,35 +110,65 @@ export function createSearchTraffic(db) {
     INSERT INTO search_traffic(date, source, count) VALUES (?, ?, 1)
     ON CONFLICT(date, source) DO UPDATE SET count=count+1
   `)
+  const incrementVisit = db.prepare(`
+    INSERT INTO site_visits(date, count) VALUES (?, 1)
+    ON CONFLICT(date) DO UPDATE SET count = count + 1
+  `)
+  const incrementVisitor = db.prepare(`
+    INSERT INTO site_visitors(date, visitor, day_count) VALUES (?, ?, 1)
+    ON CONFLICT(date, visitor) DO UPDATE SET day_count = day_count + 1
+  `)
+  const visitTotal = db.prepare(`
+    SELECT coalesce(sum(count), 0) AS count FROM site_visits WHERE date BETWEEN ? AND ?
+  `)
+  const visitorTotal = db.prepare(`
+    SELECT count(DISTINCT visitor) AS count FROM site_visitors WHERE date BETWEEN ? AND ?
+  `)
   const prune = db.prepare('DELETE FROM search_traffic WHERE date < ?')
+  const pruneVisits = db.prepare('DELETE FROM site_visits WHERE date < ?')
+  const pruneVisitors = db.prepare('DELETE FROM site_visitors WHERE date < ?')
   const totals = db.prepare(`
     SELECT source AS name, sum(count) AS count FROM search_traffic
     WHERE date BETWEEN ? AND ? GROUP BY source ORDER BY count DESC, source
   `)
   prune.run(firstDay(started))
+  pruneVisits.run(firstDay(started))
+  pruneVisitors.run(firstDay(started))
   let lastPruned = moscowDate(started)
   return {
     record(req) {
-      const name = referral(req)
-      if (!name) return
+      if (!isVisit(req)) return
+      const name = referral(req.headers)
       const now = Date.now()
       const today = moscowDate(now)
       try {
-        increment.run(today, name)
+        incrementVisit.run(today)
+        const visitor = visitorToken(req.headers)
+        if (visitor) incrementVisitor.run(today, visitor)
+        if (name) increment.run(today, name)
         if (today !== lastPruned) {
           prune.run(firstDay(now))
+          pruneVisits.run(firstDay(now))
+          pruneVisitors.run(firstDay(now))
           lastPruned = today
         }
       } catch (error) {
         // A failed metric must not interrupt a public response or expose request details.
-        console.error('Search traffic write failed', error.code ?? error.name)
+        console.error('Traffic write failed', error.code ?? error.name)
       }
     },
     report() {
       const now = Date.now()
-      const sources = totals.all(firstDay(now), moscowDate(now))
+      const from = firstDay(now)
+      const to = moscowDate(now)
+      const sources = totals.all(from, to)
         .map(({ name, count }) => ({ name, group: groups.get(name), count }))
-      return { since, days, sources }
+      return {
+        since, days,
+        total: visitTotal.get(from, to).count,
+        visitors: visitorTotal.get(from, to).count,
+        sources,
+      }
     },
   }
 }
