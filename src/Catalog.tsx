@@ -348,64 +348,66 @@ export function Catalog({ query, selection }: {
 
   return (
     <main className="container catalog">
-      <div className="catalog-heading">
-        <h1>{heading}</h1>
-        {onlySaved && (
-          <a href="/catalog">
-            Все программы <Icon name="arrow_forward" size={20} />
-          </a>
-        )}
-      </div>
-      <div className="catalog-info">
-        <a className="catalog-inn" href="/podbor"><Icon name="auto_awesome" size={18} /> Подобрать по ИНН</a>
-        {source ? (
-          <button onClick={() => update('source', '')}>
-            {feeds.find((f) => f.id === source)?.name} ×
-          </button>
-        ) : (
-          <a href="/journal/kak-nayti-podderzhku">
-            Как выбрать программу <Icon name="arrow_forward" size={17} />
-          </a>
-        )}
-      </div>
-      <form
-        className="catalog-search"
-        action="/catalog"
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!offerInnSearch(text)) update('q', text.trim())
-        }}
-      >
-        <label className="catalog-text">
-          <Icon name="search" size={25} />
-          <input
-            aria-label="Поиск программ"
-            type="search"
-            name="q"
-            maxLength={300}
-            value={text}
-            placeholder={small || import.meta.env.SSR ? 'Название или цель' : 'Название программы или цель финансирования'}
-            onChange={(event) => {
-              setText(event.target.value)
-              if (!event.target.value && search) update('q', '')
-            }}
-          />
-        </label>
-        <div className="catalog-region">
-          <Icon name="location_on" size={21} />
-          <Select
-            label="Регион"
-            name="region"
-            choices={regions}
-            value={region}
-            onChange={(i) => update('region', i ? regions[i] : '')}
-          />
+      <div className="catalog-top">
+        <div className="catalog-heading">
+          <h1>{heading}</h1>
+          {onlySaved && (
+            <a href="/catalog">
+              Все программы <Icon name="arrow_forward" size={20} />
+            </a>
+          )}
         </div>
-        <button type="submit" className="primary">
-          Найти
-        </button>
-      </form>
+        <div className="catalog-info">
+          <a className="catalog-inn" href="/podbor"><Icon name="auto_awesome" size={18} /> Подобрать по ИНН</a>
+          {source ? (
+            <button onClick={() => update('source', '')}>
+              {feeds.find((f) => f.id === source)?.name} ×
+            </button>
+          ) : (
+            <a href="/journal/kak-nayti-podderzhku">
+              Как выбрать программу <Icon name="arrow_forward" size={17} />
+            </a>
+          )}
+        </div>
+        <form
+          className="catalog-search"
+          action="/catalog"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!offerInnSearch(text)) update('q', text.trim())
+          }}
+        >
+          <label className="catalog-text">
+            <Icon name="search" size={25} />
+            <input
+              aria-label="Поиск программ"
+              type="search"
+              name="q"
+              maxLength={300}
+              value={text}
+              placeholder={small || import.meta.env.SSR ? 'Название или цель' : 'Название программы или цель финансирования'}
+              onChange={(event) => {
+                setText(event.target.value)
+                if (!event.target.value && search) update('q', '')
+              }}
+            />
+          </label>
+          <div className="catalog-region">
+            <Icon name="location_on" size={21} />
+            <Select
+              label="Регион"
+              name="region"
+              choices={regions}
+              value={region}
+              onChange={(i) => update('region', i ? regions[i] : '')}
+            />
+          </div>
+          <button type="submit" className="primary">
+            Найти
+          </button>
+        </form>
+      </div>
       <div className="catalog-body">
         <aside className="catalog-filters">
           <strong className="filter-label">
@@ -467,56 +469,60 @@ export function Catalog({ query, selection }: {
           </div>
         </aside>
         <section className="catalog-results" aria-label="Результаты поиска">
-          <div className="catalog-toolbar">
-            <h2 aria-live="polite">{countLabel(total)}</h2>
-            <div>
-              <Icon name="sort" size={22} />
-              <Select
-                label="Сортировка"
-                choices={sortOptions}
-                value={sort}
-                onChange={(i) => update('sort', i ? String(i) : '')}
-              />
+          <div className="catalog-results-bar">
+            <div className="catalog-toolbar">
+              <h2 aria-live="polite">{countLabel(total)}</h2>
+              <div>
+                <Icon name="sort" size={22} />
+                <Select
+                  label="Сортировка"
+                  choices={sortOptions}
+                  value={sort}
+                  onChange={(i) => update('sort', i ? String(i) : '')}
+                />
+              </div>
             </div>
           </div>
-          {current.map((p, i) => (
-            <CatalogRow program={p} key={p.id} lazy={i > 2} />
-          ))}
-          {pageCount > 1 && (
-            <nav className="catalog-pagination" aria-label="Страницы каталога">
-              {page > 1 && (
-                <a className="secondary" href={pageHref(page - 1)} rel="prev">
-                  <Icon name="arrow_back" size={18} /> Назад
-                </a>
-              )}
-              <span aria-current="page">Страница {page} из {pageCount}</span>
-              {page < pageCount && (
-                <a className="secondary" href={pageHref(page + 1)} rel="next">
-                  Далее <Icon name="arrow_forward" size={18} />
-                </a>
-              )}
-            </nav>
-          )}
-          {!total && (
-            <div className="catalog-empty">
-              <Icon name={emptySaved ? 'bookmark_border' : 'search_off'} size={38} />
-              <strong className="empty-title">{emptySaved ? 'Здесь пока нет программ' : 'Программы не найдены'}</strong>
-              <p>
-                {emptySaved
-                  ? 'Нажмите на закладку в карточке программы, чтобы сохранить её.'
-                  : 'Измените запрос или сбросьте фильтры.'}
-              </p>
-              {emptySaved ? (
-                <a className="secondary" href="/catalog">
-                  В каталог
-                </a>
-              ) : (
-                <button className="secondary" onClick={clear}>
-                  Сбросить фильтры
-                </button>
-              )}
-            </div>
-          )}
+          <div className="catalog-scroll" tabIndex={0} aria-label="Список программ поддержки">
+            {current.map((p, i) => (
+              <CatalogRow program={p} key={p.id} lazy={i > 2} />
+            ))}
+            {pageCount > 1 && (
+              <nav className="catalog-pagination" aria-label="Страницы каталога">
+                {page > 1 && (
+                  <a className="secondary" href={pageHref(page - 1)} rel="prev">
+                    <Icon name="arrow_back" size={18} /> Назад
+                  </a>
+                )}
+                <span aria-current="page">Страница {page} из {pageCount}</span>
+                {page < pageCount && (
+                  <a className="secondary" href={pageHref(page + 1)} rel="next">
+                    Далее <Icon name="arrow_forward" size={18} />
+                  </a>
+                )}
+              </nav>
+            )}
+            {!total && (
+              <div className="catalog-empty">
+                <Icon name={emptySaved ? 'bookmark_border' : 'search_off'} size={38} />
+                <strong className="empty-title">{emptySaved ? 'Здесь пока нет программ' : 'Программы не найдены'}</strong>
+                <p>
+                  {emptySaved
+                    ? 'Нажмите на закладку в карточке программы, чтобы сохранить её.'
+                    : 'Измените запрос или сбросьте фильтры.'}
+                </p>
+                {emptySaved ? (
+                  <a className="secondary" href="/catalog">
+                    В каталог
+                  </a>
+                ) : (
+                  <button className="secondary" onClick={clear}>
+                    Сбросить фильтры
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </section>
       </div>
       <CatalogBrowse regions={regions.filter((name) => listedRegions.has(name))} />
