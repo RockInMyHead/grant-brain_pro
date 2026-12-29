@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { resolve, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { connect } from './database.mjs'
@@ -21,6 +21,8 @@ const contentTypes = {
   '.woff': 'font/woff',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
 }
 function staticFiles() {
@@ -28,6 +30,13 @@ function staticFiles() {
   for (const name of ['index.html', ...readdirSync(resolve(dir, 'assets')).map((n) => 'assets/' + n)]) {
     const mime = contentTypes[extname(name)]
     if (mime) files.set('/' + name, { mime, data: readFileSync(resolve(dir, name)) })
+  }
+  const brandDir = resolve(dir, 'brand')
+  if (existsSync(brandDir)) {
+    for (const name of readdirSync(brandDir)) {
+      const mime = contentTypes[extname(name)]
+      if (mime) files.set('/brand/' + name, { mime, data: readFileSync(resolve(brandDir, name)) })
+    }
   }
   for (const name of readdirSync(dir)) {
     if (/^yandex_[a-z0-9]+\.html$/.test(name)) {
