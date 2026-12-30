@@ -71,6 +71,7 @@ const sheets: Record<string, Sheet> = {
   },
 }
 const prompts: Record<string, [string, string]> = {
+  'reestr-oborudovaniya': ['Письмо дилеру, если модели расходятся', 'В счёте указана МСК-600TM с подвижным столом, а в выписке — МСК-600TF. Подтвердите, пожалуйста, какую модель вы поставите. Пришлите спецификацию с полным обозначением станка, ИНН изготовителя и номер записи в реестре российской промышленной продукции для этой модели.'],
   'poruchitelstvo-dlya-biznesa': ['Запрос в банк до заказа станка', 'Подскажите, какой суммы обеспечения нам не хватает с учётом оценки имущества? Какую часть кредита может покрыть поручительство и что ещё придётся заложить? Когда банк сможет перечислить аванс поставщику и какие документы для этого нужны?'],
   'lgotnyy-lizing': ['Вопрос лизинговой компании', 'Пришлите, пожалуйста, график с датами платежей, условия выкупа и проект договора. Отдельно укажите, какие суммы нужно внести до передачи оборудования и какие обязательные расходы не включены в график.'],
   'pravila-otbora': ['Если на сайте указаны разные сроки', 'Подскажите, пожалуйста, какое объявление о приёме заявок действует для этого отбора? В календаре и приложении указаны разные даты. Пришлите ссылку на последнюю редакцию и уточните время окончания приёма с часовым поясом.'],
@@ -89,7 +90,7 @@ function Question({ caption, text }: { caption: string; text: string }) {
         await navigator.clipboard.writeText(text)
         setResult('Текст скопирован')
       } catch { setResult('Выделите и скопируйте текст выше') }
-    }}>Скопировать вопрос</button>
+    }}>Скопировать текст</button>
     <span role="status">{result}</span>
   </figure>
 }
@@ -125,7 +126,62 @@ function Contribution() {
   </figure>
 }
 
+function PhotoPlan() {
+  const [products, setProducts] = useState(4)
+  const [angles, setAngles] = useState(3)
+  const [details, setDetails] = useState(4)
+  const limit = 20
+  const counts = Array.from({ length: limit }, (_, i) => <option key={i + 1}>{i + 1}</option>)
+  const total = products * angles + details
+  const remaining = limit - total
+  return <figure className="story-calc">
+    <figcaption>План съёмки в студии МБМ</figcaption>
+    <label>Товаров или расцветок
+      <select value={products} onChange={e => setProducts(Number(e.target.value))}>{counts}</select>
+    </label>
+    <label>Ракурсов для каждого
+      <select value={angles} onChange={e => setAngles(Number(e.target.value))}>{counts}</select>
+    </label>
+    <label>Дополнительных фото на всю съёмку
+      <select value={details} onChange={e => setDetails(Number(e.target.value))}><option>0</option>{counts}</select>
+    </label>
+    <output aria-live="polite">
+      {products} × {angles} + {details} = {total}.{' '}
+      {remaining < 0 ? 'Сверх лимита — ' + -remaining + '.' :
+        remaining === 0 ? 'Вы распределили все 20 кадров.' : 'В запасе ещё ' + remaining + '.'}
+    </output>
+    <small>МБМ выдаёт до 20 готовых фото. Отметьте самые важные ракурсы на случай, если времени на все кадры не хватит.</small>
+  </figure>
+}
+
+// Counts by lot in the foundation's seventh-round winners list, linked in the article.
+const awards: [string, number][] = [
+  ['Цифровые технологии', 555],
+  ['Новые приборы и интеллектуальные производственные технологии', 508],
+  ['Биотехнологии', 472],
+  ['Медицина и технологии здоровьесбережения', 269],
+  ['Новые материалы и химические технологии', 207],
+  ['Креативные индустрии', 143],
+  ['Ресурсосберегающая энергетика', 96],
+]
+
+function StartupAwards() {
+  return <figure className="story-awards">
+    <figcaption>Как распределились 2 250 грантов</figcaption>
+    <dl>{awards.map(([name, count]) =>
+      <div key={name}>
+        <dt>{name}</dt>
+        <dd>{count}<span className="story-bar" aria-hidden="true">
+          <span style={{ width: count / awards[0][1] * 100 + '%' }} />
+        </span></dd>
+      </div>)}</dl>
+    <small>Расчёт Grantbrain по <a href="#references">перечню победителей</a> седьмой очереди конкурса «Студенческий стартап» за 2026 год.</small>
+  </figure>
+}
+
 export function Insert({ slug }: { slug: string }) {
+  if (slug === 'foto-dlya-marketpleysa') return <PhotoPlan />
+  if (slug === 'pobediteli-studencheskogo-startapa') return <StartupAwards />
   if (slug === 'sofinansirovanie') return <Contribution />
   const question = prompts[slug]
   if (question) return <Question caption={question[0]} text={question[1]} />

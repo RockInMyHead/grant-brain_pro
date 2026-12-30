@@ -11,11 +11,26 @@ function feature(slug: string, alt: string, tint: string, checklist: string[]) {
   const cover = images['../assets/journal/' + slug + '.webp']
   if (!item || !cover) throw Error('Нет статьи или обложки для ' + slug)
   const words = [item.lead, ...item.sections.flatMap(s => s.paragraphs), item.takeaway].join(' ').split(/\s+/).length
-  return { ...item, path: '/journal/' + slug, published: '2026-12-26', cover, alt, tint, checklist, words }
+  return { ...item, path: '/journal/' + slug, cover, alt, tint, checklist, words }
 }
 
 // The first three stories form the front page selection. The rest are in reading order.
 export const stories = [
+  feature('foto-dlya-marketpleysa', 'Синий фотоаппарат и янтарный флакон на персиковом фоне', '#ffab92', [
+    'Проверить московскую регистрацию и запись о бизнесе в реестре МСП',
+    'Сверить дату, время и адрес студии в письме от МБМ',
+    'Подготовить образцы и список обязательных кадров для каждого артикула',
+  ]),
+  feature('reestr-oborudovaniya', 'Оранжевый сверлильный станок с зелёной отметкой о проверке', '#9edfff', [
+    'Сверить полное обозначение модели и ИНН изготовителя с записью в ГИСП',
+    'Проверить срок действия записи и код ОКПД2 по условиям отбора',
+    'Сопоставить модель в спецификации и паспорте с маркировкой станка',
+  ]),
+  feature('pobediteli-studencheskogo-startapa', 'Геккон в академической шапочке на коврике из кофейного жмыха', '#ffdc78', [
+    'Найти в списке фонда похожий проект и сохранить номер заявки',
+    'Записать, чем ваша разработка будет полезна покупателю',
+    'Выбрать свойство продукта, которое можно показать на образце',
+  ]),
   feature('podbor-po-inn', 'Карточка компании с зелёной отметкой о проверке', '#e5ebff', [
     'Сверить ИНН заявителя с реквизитами покупателя в договоре',
     'Уточнить, где нужно зарегистрировать бизнес и установить оборудование',

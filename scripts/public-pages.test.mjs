@@ -7,6 +7,7 @@ import industry from '../src/journal/industry.json' with { type: 'json' }
 import startup from '../src/journal/startup.json' with { type: 'json' }
 
 const canonical = 'https://grantbrain.ru'
+const published = new Map([...application, ...industry, ...startup].map(post => ['/journal/' + post.slug, post.published]))
 
 // Inspect the initial HTTP document, before React or any API requests run.
 function inspect(html, robots, path) {
@@ -65,8 +66,8 @@ function checkListing({ document: $, entity }, programs, path) {
 }
 
 function checkJournalIndex({ document: $, entity }) {
-  const expected = [...application, ...industry, ...startup].map(story => '/journal/' + story.slug)
-  assert(expected.length >= 15)
+  const expected = [...published.keys()]
+  assert(expected.length >= 18)
   assert.equal(entity['@type'], 'CollectionPage')
   assert.equal(entity.url, canonical + '/journal')
   const list = entity.mainEntity
@@ -106,6 +107,7 @@ async function checkStory({ document: $, entity }, path, story, get, seen) {
   assert.equal(entity.image, canonical + story.cover, path)
   assert.equal($('main h1').text().trim(), story.title, path)
   assert.equal(entity.datePublished, $('.story-hero time').attr('datetime'), path)
+  assert.equal(entity.datePublished, published.get(path), path)
   assert.equal(entity.datePublished, $('head meta[property="article:published_time"]').attr('content'), path)
   assert.equal(entity.articleSection, $('.story-hero .journal-byline span').first().text(), path)
   assert(Number.isFinite(Date.parse(entity.datePublished)), path)
@@ -145,6 +147,11 @@ async function checkStory({ document: $, entity }, path, story, get, seen) {
   assert.equal($('.story-copy figure figcaption').length, 1, path)
   assert.equal($('.story-checks input[type=checkbox]').length, 3, path)
   if (path === '/journal/podbor-po-inn') assert.equal($('.story-copy a[href="/podbor"]').length, 1)
+  if (path === '/journal/pobediteli-studencheskogo-startapa') {
+    const grants = $('.story-awards dd').toArray().map(node => Number($(node).text()))
+    assert.equal(grants.length, 7)
+    assert.equal(grants.reduce((sum, count) => sum + count, 0), 2250)
+  }
 }
 
 test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap', async (t) => {
@@ -210,6 +217,10 @@ test('Public SEO pages serve actual HTML, crawl controls and a canonical sitemap
   assert(!urls.some(url => /^\/(about|sources)\/?$/.test(url.pathname)))
   assert.deepEqual(new Set(urls.filter(url => url.pathname.startsWith('/journal')).map(url => url.href)),
     new Set(['/journal', ...stories.keys()].map(path => canonical + path)))
+  xml('url').each((_, node) => {
+    const path = new URL(xml(node).find('loc').text()).pathname
+    if (published.has(path)) assert.equal(xml(node).find('lastmod').text(), new Date(published.get(path)).toISOString(), path)
+  })
   assert(urls.some((url) => url.pathname === '/catalog' && url.searchParams.has('region')))
   assert(urls.some((url) => url.pathname === '/catalog' && url.searchParams.has('kind')))
 
